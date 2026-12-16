@@ -1,0 +1,382 @@
+[
+ {
+  "obj": "B007IHF36E",
+  "best": 17.12,
+  "none": [
+   14.7,
+   15.89
+  ],
+  "none_up": 5,
+  "own": [
+   14.64,
+   16.16
+  ],
+  "own_up": 0,
+  "appearance": [
+   14.56,
+   15.91
+  ],
+  "appearance_up": 0
+ },
+ {
+  "obj": "B01LR5SM74",
+  "best": 16.02,
+  "none": [
+   13.48,
+   14.68
+  ],
+  "none_up": 0,
+  "own": [
+   14.1,
+   14.81
+  ],
+  "own_up": 0,
+  "appearance": [
+   14.26,
+   14.98
+  ],
+  "appearance_up": 0
+ },
+ {
+  "obj": "B071SHLFHN",
+  "best": 19.24,
+  "none": [
+   16.14,
+   16.7
+  ],
+  "none_up": 3,
+  "own": [
+   16.37,
+   16.88
+  ],
+  "own_up": 3,
+  "appearance": [
+   15.77,
+   17.68
+  ],
+  "appearance_up": 0
+ },
+ {
+  "obj": "B072M1VGBP",
+  "best": 23.22,
+  "none": [
+   18.02,
+   18.85
+  ],
+  "none_up": 0,
+  "own": [
+   17.68,
+   18.8
+  ],
+  "own_up": 0,
+  "appearance": [
+   16.59,
+   13.26
+  ],
+  "appearance_up": 0
+ },
+ {
+  "obj": "B072M1WJC7",
+  "best": 20.04,
+  "none": [
+   14.23,
+   16.16
+  ],
+  "none_up": 0,
+  "own": [
+   15.56,
+   16.6
+  ],
+  "own_up": 0,
+  "appearance": [
+   13.08,
+   15.51
+  ],
+  "appearance_up": 0
+ },
+ {
+  "obj": "B0732HNJFL",
+  "best": 20.03,
+  "none": [
+   15.82,
+   19.58
+  ],
+  "none_up": 5,
+  "own": [
+   17.86,
+   19.4
+  ],
+  "own_up": 4,
+  "appearance": [
+   17.56,
+   19.47
+  ],
+  "appearance_up": 6
+ },
+ {
+  "obj": "B073G7WN36",
+  "best": 17.05,
+  "none": [
+   13.92,
+   16.78
+  ],
+  "none_up": 0,
+  "own": [
+   13.97,
+   16.89
+  ],
+  "own_up": 0,
+  "appearance": [
+   13.92,
+   16.78
+  ],
+  "appearance_up": 0
+ },
+ {
+  "obj": "B073G8VWJX",
+  "best": 21.02,
+  "none": [
+   16.21,
+   17.47
+  ],
+  "none_up": 0,
+  "own": [
+   14.64,
+   18.3
+  ],
+  "own_up": 0,
+  "appearance": [
+   16.94,
+   18.22
+  ],
+  "appearance_up": 0
+ },
+ {
+  "obj": "B073NZPNN9",
+  "best": 20.88,
+  "none": [
+   18.75,
+   19.23
+  ],
+  "none_up": 2,
+  "own": [
+   19.14,
+   19.09
+  ],
+  "own_up": 1,
+  "appearance": [
+   19.21,
+   18.72
+  ],
+  "appearance_up": 2
+ },
+ {
+  "obj": "B073NZS515",
+  "best": 22.07,
+  "none": [
+   18.58,
+   18.98
+  ],
+  "none_up": 2,
+  "own": [
+   19.38,
+   19.71
+  ],
+  "own_up": 0,
+  "appearance": [
+   18.32,
+   20.25
+  ],
+  "appearance_up": 3
+ },
+ {
+  "obj": "B073P3562J",
+  "best": 22.27,
+  "none": [
+   21.33,
+   21.37
+  ],
+  "none_up": 0,
+  "own": [
+   21.27,
+   21.48
+  ],
+  "own_up": 0,
+  "appearance": [
+   21.33,
+   21.36
+  ],
+  "appearance_up": 0
+ },
+ {
+  "obj": "B073P39KRV",
+  "best": 18.55,
+  "none": [
+   17.93,
+   18.6
+  ],
+  "none_up": 0,
+  "own": [
+   17.79,
+   18.87
+  ],
+  "own_up": 0,
+  "appearance": [
+   17.93,
+   18.6
+  ],
+  "appearance_up": 0
+ },
+ {
+  "obj": "B073P58BZ8",
+  "best": 21.57,
+  "none": [
+   20.13,
+   20.37
+  ],
+  "none_up": 1,
+  "own": [
+   21.45,
+   21.08
+  ],
+  "own_up": 0,
+  "appearance": [
+   22.07,
+   21.83
+  ],
+  "appearance_up": 0
+ },
+ {
+  "obj": "B073P5MPPW",
+  "best": 18.56,
+  "none": [
+   17.78,
+   16.92
+  ],
+  "none_up": 1,
+  "own": [
+   18.13,
+   17.54
+  ],
+  "own_up": 1,
+  "appearance": [
+   18.51,
+   17.24
+  ],
+  "appearance_up": 0
+ },
+ {
+  "obj": "B075HXJPW6",
+  "best": 19.07,
+  "none": [
+   16.37,
+   16.08
+  ],
+  "none_up": 0,
+  "own": [
+   16.49,
+   15.35
+  ],
+  "own_up": 0,
+  "appearance": [
+   16.25,
+   15.41
+  ],
+  "appearance_up": 0
+ },
+ {
+  "obj": "B075X2LKNZ",
+  "best": 21.59,
+  "none": [
+   20.82,
+   21.18
+  ],
+  "none_up": 0,
+  "own": [
+   21.19,
+   21.11
+  ],
+  "own_up": 0,
+  "appearance": [
+   21.36,
+   21.57
+  ],
+  "appearance_up": 0
+ },
+ {
+  "obj": "B075X4F56V",
+  "best": 20.63,
+  "none": [
+   15.93,
+   16.95
+  ],
+  "none_up": 0,
+  "own": [
+   13.87,
+   16.63
+  ],
+  "own_up": 0,
+  "appearance": [
+   15.64,
+   16.44
+  ],
+  "appearance_up": 1
+ },
+ {
+  "obj": "B075X4J169",
+  "best": 20.28,
+  "none": [
+   18.34,
+   18.22
+  ],
+  "none_up": 0,
+  "own": [
+   18.88,
+   18.21
+  ],
+  "own_up": 0,
+  "appearance": [
+   18.57,
+   17.66
+  ],
+  "appearance_up": 0
+ },
+ {
+  "obj": "B075X5HB25",
+  "best": 19.9,
+  "none": [
+   16.18,
+   15.76
+  ],
+  "none_up": 0,
+  "own": [
+   16.41,
+   15.54
+  ],
+  "own_up": 0,
+  "appearance": [
+   15.96,
+   15.56
+  ],
+  "appearance_up": 0
+ },
+ {
+  "obj": "B075YL2S65",
+  "best": 17.96,
+  "none": [
+   17.11,
+   15.67
+  ],
+  "none_up": 4,
+  "own": [
+   16.89,
+   16.09
+  ],
+  "own_up": 5,
+  "appearance": [
+   17.31,
+   16.17
+  ],
+  "appearance_up": 0
+ }
+]

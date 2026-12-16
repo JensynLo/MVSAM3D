@@ -1,0 +1,8 @@
+.DS_Store
+__pycache__/
+*.pyc
+# read-only reference copy of SAM 3D Objects (its own git repo, synced from JensynPC);
+# remote jobs use /data/datasets/jinsen/SAM3D2GS/SAM-3D-Objects
+SAM-3D-Objects/
+runs/
+third_party/

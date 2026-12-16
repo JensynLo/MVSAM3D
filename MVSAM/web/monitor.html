@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MVSAM Monitor</title>
+<style>
+  :root { --bg:#14161a; --panel:#1d2026; --line:#30343c; --text:#e6e8eb; --dim:#9aa0a8; --accent:#4fa3ff; --good:#5fd38d; --bad:#ff7a6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; }
+  header { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:15px; margin:0 8px 0 0; }
+  label { color:var(--dim); display:inline-flex; gap:6px; align-items:center; }
+  select, input[type=range] { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:4px; padding:3px 6px; }
+  #status { color:var(--dim); margin-left:auto; }
+  main { padding:12px 16px 24px; }
+  .row { display:flex; gap:10px; align-items:stretch; margin-bottom:10px; }
+  .rowlabel { width:56px; flex:none; color:var(--dim); font-weight:600; padding-top:4px; }
+  .cards { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; }
+  .card { flex:none; width:148px; background:var(--panel); border:2px solid transparent; border-radius:6px; padding:4px; cursor:pointer; }
+  .card.sel { border-color:var(--accent); }
+  .card img { width:100%; aspect-ratio:1; display:block; border-radius:3px; background:#fff; }
+  .card .t { display:flex; justify-content:space-between; gap:4px; margin-top:3px; font-size:12px; }
+  .card .m { color:var(--dim); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .card .cmp { margin-top:3px; opacity:.85; }
+  .up { color:var(--good); } .down { color:var(--bad); }
+  #layout { display:flex; gap:14px; align-items:flex-start; }
+  #gtcol { flex:none; width:200px; position:sticky; top:62px; }
+  #gtcol .card { width:100%; cursor:default; }
+  #inputs { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin-top:8px; }
+  #inputs img { width:100%; border-radius:3px; }
+  #treecol { flex:1; min-width:0; }
+  #viewerbox { margin-top:14px; background:var(--panel); border:1px solid var(--line); border-radius:6px; }
+  #vbar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); }
+  #canvas { width:100%; height:62vh; display:block; background:#fff; }
+  #note { color:var(--dim); }
+  @media (max-width:800px) { #layout { flex-direction:column; } #gtcol { position:static; width:100%; } .card { width:120px; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "@mkkellogg/gaussian-splats-3d": "https://cdn.jsdelivr.net/npm/@mkkellogg/gaussian-splats-3d@0.4.7/build/gaussian-splats-3d.module.js"
+} }
+</script>
+</head>
+<body>
+<header>
+  <h1>MVSAM Monitor <span id="exp" style="color:var(--dim);font-weight:400"></span></h1>
+  <label>step <select id="step"></select></label>
+  <label>对比 <select id="cmp"><option value="">无</option></select></label>
+  <label>物体 <select id="obj"></select></label>
+  <label>评估视角 <input id="cam" type="range" min="0" max="0" value="0"> <span id="camlabel"></span></label>
+  <label><input id="showL0r" type="checkbox"> 显示 L0r（重采样到参考立方体）</label>
+  <span id="status"></span>
+</header>
+<main>
+  <div id="layout">
+    <div id="gtcol">
+      <div class="card"><img id="gtimg" alt="GT"><div class="t"><b>GT</b><span id="gtcam" class="m"></span></div></div>
+      <div class="m" style="margin-top:8px">输入视角</div>
+      <div id="inputs"></div>
+    </div>
+    <div id="treecol"><div id="tree"></div></div>
+  </div>
+  <div id="viewerbox">
+    <div id="vbar">
+      <b id="vtitle">点一个节点查看 3DGS</b>
+      <label><input id="layer-node" type="checkbox" checked> 节点 3DGS</label>
+      <label><input id="layer-gt" type="checkbox"> GT 深度点云</label>
+      <span id="note"></span>
+    </div>
+    <canvas id="canvas"></canvas>
+  </div>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import * as GS from '@mkkellogg/gaussian-splats-3d';
+
+const $ = id => document.getElementById(id);
+const say = s => { $('status').textContent = s; };
+const getJSON = async u => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
+const params = new URLSearchParams(location.search);
+let index = null, tree = null, cmpTree = null, camIdx = 0, selected = null;
+
+// ---------------------------------------------------------------- 3D view
+const canvas = $('canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0xffffff);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 1000);
+const controls = new OrbitControls(camera, canvas);
+const layers = { node: null, gt: null };
+let token = { node: 0, gt: 0 };
+function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize);
+(function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+
+function placeCamera(c) {
+  camera.up.fromArray(c.up);
+  camera.position.fromArray(c.position);
+  controls.target.fromArray(c.lookAt);
+  controls.update();
+}
+
+async function loadLayer(key, url) {
+  const my = ++token[key];
+  if (layers[key]) { scene.remove(layers[key]); layers[key].dispose(); layers[key] = null; }
+  if (!url) return;
+  const viewer = new GS.DropInViewer({ sharedMemoryForWorkers: false, gpuAcceleratedSort: false });
+  scene.add(viewer);
+  try {
+    await viewer.addSplatScene(url, { format: GS.SceneFormat.Splat, showLoadingUI: false, progressiveLoad: false });
+  } catch (e) { scene.remove(viewer); viewer.dispose(); say('加载失败: ' + e.message); return; }
+  if (my !== token[key]) { scene.remove(viewer); viewer.dispose(); return; }
+  layers[key] = viewer;
+  viewer.visible = $('layer-' + key).checked;
+}
+$('layer-node').onchange = () => { if (layers.node) layers.node.visible = $('layer-node').checked; };
+$('layer-gt').onchange = () => {
+  if (layers.gt) layers.gt.visible = $('layer-gt').checked;
+  else if ($('layer-gt').checked && tree?.gt.points) loadLayer('gt', base() + tree.gt.points);
+};
+
+// ------------------------------------------------------------- data / UI
+const base = (t = tree) => `data/${t._step}/${t.obj}/`;
+const evalCam = () => String(tree.eval_views[camIdx]);
+const fmt = x => (x == null || isNaN(x)) ? '–' : x.toFixed(2);
+
+function findNode(t, id) { for (const l of t.levels) for (const n of l.nodes) if (n.id === id) return n; return null; }
+
+function renderTree() {
+  const cam = evalCam(), i = camIdx;
+  $('camlabel').textContent = `#${cam}（${i + 1}/${tree.eval_views.length}）`;
+  $('gtimg').src = base() + tree.gt.renders[cam];
+  $('gtcam').textContent = `视角 ${cam}`;
+  $('inputs').innerHTML = tree.inputs.map(v => `<img src="${base()}${tree.gt.inputs[v]}" title="输入 ${v}">`).join('');
+  const rows = tree.levels.filter(l => l.name !== 'L0r' || $('showL0r').checked).map(l => {
+    const cards = l.nodes.map(n => {
+      const c = cmpTree && findNode(cmpTree, n.id);
+      const p = n.metrics_per_view.psnr[i];
+      let cmp = '';
+      if (c) {
+        const d = n.metrics.psnr - c.metrics.psnr;
+        cmp = `<img class="cmp" src="${base(cmpTree)}${c.renders[cam]}" title="对比 step ${cmpTree.step}">
+               <div class="m">对比 ${fmt(c.metrics.psnr)} → <span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${fmt(d)}</span></div>`;
+      }
+      return `<div class="card${selected === n.id ? ' sel' : ''}" data-id="${n.id}">
+        <img src="${base()}${n.renders[cam]}" loading="lazy">
+        <div class="t"><b>${n.id}</b><span>${fmt(p)}</span></div>
+        <div class="m" title="${n.note || ''}">视角 ${n.members.join(',')}${n.note ? ' · ' + n.note : ''}</div>
+        <div class="m">均值 PSNR ${fmt(n.metrics.psnr)} · IoU ${n.metrics.mask_iou.toFixed(3)}</div>${cmp}</div>`;
+    }).join('');
+    return `<div class="row"><div class="rowlabel">${l.name}</div><div class="cards">${cards}</div></div>`;
+  });
+  $('tree').innerHTML = rows.join('');
+  $('tree').querySelectorAll('.card').forEach(el => el.onclick = () => selectNode(el.dataset.id));
+}
+
+function selectNode(id) {
+  selected = id;
+  const n = findNode(tree, id);
+  $('vtitle').textContent = `${id} · 视角 ${n.members.join(',')}`;
+  $('note').textContent = `${n.n_gaussians.toLocaleString()} 个高斯 · ${n.n_voxels.toLocaleString()} 个体素 · PSNR ${fmt(n.metrics.psnr)} · SSIM ${n.metrics.ssim.toFixed(3)} · mask IoU ${n.metrics.mask_iou.toFixed(3)}`;
+  renderTree();
+  say('加载 3DGS…');
+  loadLayer('node', base() + n.splat).then(() => say(''));
+}
+
+async function loadTree() {
+  const step = $('step').value, obj = $('obj').value;
+  tree = await getJSON(`data/${step}/${obj}/tree.json`); tree._step = step;
+  const cs = $('cmp').value;
+  cmpTree = null;
+  if (cs) {
+    const s = index.steps.find(x => x.name === cs);
+    if (s && s.objects.includes(obj)) { cmpTree = await getJSON(`data/${cs}/${obj}/tree.json`); cmpTree._step = cs; }
+  }
+  $('cam').max = tree.eval_views.length - 1;
+  camIdx = Math.min(camIdx, tree.eval_views.length - 1);
+  $('cam').value = camIdx;
+  history.replaceState(null, '', `?step=${step}&obj=${obj}${cs ? '&cmp=' + cs : ''}`);
+  resize();
+  placeCamera(tree.camera);
+  if (layers.gt) { scene.remove(layers.gt); layers.gt.dispose(); layers.gt = null; }
+  if ($('layer-gt').checked && tree.gt.points) loadLayer('gt', base() + tree.gt.points);
+  selectNode(selected && findNode(tree, selected) ? selected : 'ALL');
+}
+
+function fillObjects() {
+  const s = index.steps.find(x => x.name === $('step').value);
+  const cur = $('obj').value || params.get('obj');
+  $('obj').innerHTML = s.objects.map(o => `<option>${o}</option>`).join('');
+  if (s.objects.includes(cur)) $('obj').value = cur;
+}
+
+async function refreshIndex(first) {
+  const prev = index ? index.steps.map(s => s.name + s.objects.length).join() : '';
+  index = await getJSON('index.json');
+  $('exp').textContent = index.exp;
+  const pend = index.pending.length ? ` · 待处理 ${index.pending.join(', ')}` : '';
+  say((index.finished ? '训练已结束' : '训练中') + pend);
+  if (!index.steps.length) { say('还没有完成的 monitor 结果' + pend); return; }
+  if (!first && prev === index.steps.map(s => s.name + s.objects.length).join()) return;
+  const cur = $('step').value || params.get('step');
+  const opts = index.steps.map(s => `<option value="${s.name}">${s.name}${s.done ? '' : '（进行中）'}</option>`).join('');
+  $('step').innerHTML = opts;
+  const cmpCur = $('cmp').value || params.get('cmp') || '';
+  $('cmp').innerHTML = '<option value="">无</option>' + opts;
+  $('cmp').value = cmpCur;
+  $('step').value = index.steps.some(s => s.name === cur) ? cur : index.steps[index.steps.length - 1].name;
+  if (first) { fillObjects(); await loadTree(); }
+}
+
+$('step').onchange = () => { fillObjects(); loadTree(); };
+$('obj').onchange = loadTree;
+$('cmp').onchange = loadTree;
+$('cam').oninput = () => { camIdx = +$('cam').value; renderTree(); };
+$('showL0r').onchange = renderTree;
+addEventListener('keydown', e => {
+  if (!tree || e.target.tagName === 'SELECT') return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    camIdx = (camIdx + (e.key === 'ArrowRight' ? 1 : -1) + tree.eval_views.length) % tree.eval_views.length;
+    $('cam').value = camIdx; renderTree();
+  }
+});
+refreshIndex(true).catch(e => say(String(e)));
+setInterval(() => refreshIndex(false).catch(() => {}), 30000);
+</script>
+</body>
+</html>

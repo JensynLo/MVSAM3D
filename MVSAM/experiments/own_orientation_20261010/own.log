@@ -1,0 +1,94 @@
+/root/miniconda3/envs/sam3d/lib/python3.11/site-packages/torch/cuda/__init__.py:61: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+== part 2: 20 val objects x 6 input views: PSNR post-hoc / in-loop
+2026-10-10 16:24:08.355 | INFO     | sam3d_objects.model.backbone.tdfy_dit.modules.sparse:__from_env:39 - [SPARSE] Backend: spconv, Attention: sdpa
+2026-10-10 16:24:16.867 | INFO     | sam3d_objects.model.backbone.tdfy_dit.modules.attention:__from_env:30 - [ATTENTION] Using backend: sdpa
+2026-10-10 16:24:19.443 | WARNING  | sam3d_objects.data.dataset.tdfy.preprocessor:__post_init__:51 - No rgb pointmap normalizer provided, using scale + shift 
+2026-10-10 16:24:19.446 | WARNING  | sam3d_objects.data.dataset.tdfy.preprocessor:__post_init__:51 - No rgb pointmap normalizer provided, using scale + shift 
+2026-10-10 16:24:19.474 | INFO     | sam3d_objects.pipeline.inference:_load_generator_stage:121 - Loading ss_generator from /data/datasets/sam3d/checkpoints/hf/ss_generator.ckpt
+/data/datasets/jinsen/SAM3D2GS/SAM-3D-Objects/sam3d_objects/model/backbone/dit/embedder/dinov2/layers/swiglu_ffn.py:45: UserWarning: xFormers is disabled (SwiGLU)
+  warnings.warn("xFormers is disabled (SwiGLU)")
+/data/datasets/jinsen/SAM3D2GS/SAM-3D-Objects/sam3d_objects/model/backbone/dit/embedder/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/data/datasets/jinsen/SAM3D2GS/SAM-3D-Objects/sam3d_objects/model/backbone/dit/embedder/dinov2/layers/attention.py:29: UserWarning: xFormers is disabled (Attention)
+  warnings.warn("xFormers is disabled (Attention)")
+/data/datasets/jinsen/SAM3D2GS/SAM-3D-Objects/sam3d_objects/model/backbone/dit/embedder/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/data/datasets/jinsen/SAM3D2GS/SAM-3D-Objects/sam3d_objects/model/backbone/dit/embedder/dinov2/layers/block.py:35: UserWarning: xFormers is disabled (Block)
+  warnings.warn("xFormers is disabled (Block)")
+/data/datasets/jinsen/SAM3D2GS/SAM-3D-Objects/sam3d_objects/model/backbone/dit/embedder/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+2026-10-10 16:26:12.981 | INFO     | sam3d_objects.pipeline.inference:_load_flat:136 - Loading ss_decoder from /data/datasets/sam3d/checkpoints/hf/ss_decoder.ckpt
+2026-10-10 16:26:14.201 | INFO     | sam3d_objects.pipeline.inference:_load_generator_stage:121 - Loading slat_generator from /data/datasets/sam3d/checkpoints/hf/slat_generator.ckpt
+2026-10-10 16:26:57.982 | INFO     | sam3d_objects.pipeline.inference:_load_flat:136 - Loading slat_decoder_gs from /data/datasets/sam3d/checkpoints/hf/slat_decoder_gs.ckpt
+W1010 16:29:31.095000 1439002 site-packages/torch/fx/_symbolic_trace.py:53] is_fx_tracing will return true for both fx.symbolic_trace and torch.export. Please use is_fx_tracing_symbolic_tracing() for specifically fx.symbolic_trace or torch.compiler.is_compiling() for specifically torch.export/compile.
+[SPARSE][CONV] spconv algo: auto
+[97m[INFO ] using SwiGLU layer as FFN[0m
+[93m[WARN ] Dependency 'e3nn' not found. Required for rotating the camera space SH coeff[0m
+Loading weights from local directory
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [1.0, 1.0, 0.98, 1.0, 1.0, -0.29], coords identical to cache 6/6
+[1/20] B007IHF36E best 17.12 | none (14.7, 15.89) down 5 | own (14.64, 16.16) down 0 | appearance (14.56, 15.91) down 0 (212s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [0.99, 0.98, 0.95, 1.0, 1.0, 0.99], coords identical to cache 6/6
+[2/20] B01LR5SM74 best 16.02 | none (13.48, 14.68) down 0 | own (14.1, 14.81) down 0 | appearance (14.26, 14.98) down 0 (332s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [1.0, 1.0, -1.0, -1.0, 1.0, -1.0], coords identical to cache 6/6
+[3/20] B071SHLFHN best 19.24 | none (16.14, 16.7) down 3 | own (16.37, 16.88) down 3 | appearance (15.77, 17.68) down 0 (168s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [1.0, -0.05, 1.0, 1.0, 0.99, 1.0], coords identical to cache 6/6
+[4/20] B072M1VGBP best 23.22 | none (18.02, 18.85) down 0 | own (17.68, 18.8) down 0 | appearance (16.59, 13.26) down 0 (212s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [1.0, 0.99, 0.99, 1.0, 0.29, 0.98], coords identical to cache 6/6
+[5/20] B072M1WJC7 best 20.04 | none (14.23, 16.16) down 0 | own (15.56, 16.6) down 0 | appearance (13.08, 15.51) down 0 (316s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [-1.0, -0.99, -1.0, -0.99, 1.0, 1.0], coords identical to cache 6/6
+[6/20] B0732HNJFL best 20.03 | none (15.82, 19.58) down 5 | own (17.86, 19.4) down 4 | appearance (17.56, 19.47) down 6 (254s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [1.0, 0.95, 1.0, 1.0, 0.99, 0.99], coords identical to cache 6/6
+[7/20] B073G7WN36 best 17.05 | none (13.92, 16.78) down 0 | own (13.97, 16.89) down 0 | appearance (13.92, 16.78) down 0 (172s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [1.0, -0.22, 1.0, 1.0, -0.23, 0.99], coords identical to cache 6/6
+[8/20] B073G8VWJX best 21.02 | none (16.21, 17.47) down 0 | own (14.64, 18.3) down 0 | appearance (16.94, 18.22) down 0 (185s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [1.0, -0.08, 1.0, -1.0, 0.97, 0.06], coords identical to cache 6/6
+[9/20] B073NZPNN9 best 20.88 | none (18.75, 19.23) down 2 | own (19.14, 19.09) down 1 | appearance (19.21, 18.72) down 2 (190s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [0.08, 1.0, 0.01, 1.0, 1.0, 0.57], coords identical to cache 6/6
+[10/20] B073NZS515 best 22.07 | none (18.58, 18.98) down 2 | own (19.38, 19.71) down 0 | appearance (18.32, 20.25) down 3 (164s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [0.99, 0.99, 1.0, 1.0, 1.0, 1.0], coords identical to cache 6/6
+[11/20] B073P3562J best 22.27 | none (21.33, 21.37) down 0 | own (21.27, 21.48) down 0 | appearance (21.33, 21.36) down 0 (153s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [0.98, 1.0, 1.0, 0.99, 1.0, 0.99], coords identical to cache 6/6
+[12/20] B073P39KRV best 18.55 | none (17.93, 18.6) down 0 | own (17.79, 18.87) down 0 | appearance (17.93, 18.6) down 0 (76s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [1.0, 0.99, 1.0, 1.0, 0.88, 0.99], coords identical to cache 6/6
+[13/20] B073P58BZ8 best 21.57 | none (20.13, 20.37) down 1 | own (21.45, 21.08) down 0 | appearance (22.07, 21.83) down 0 (166s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [1.0, 0.98, 1.0, 1.0, -0.96, 0.99], coords identical to cache 6/6
+[14/20] B073P5MPPW best 18.56 | none (17.78, 16.92) down 1 | own (18.13, 17.54) down 1 | appearance (18.51, 17.24) down 0 (185s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [1.0, 0.96, 0.99, 0.99, 0.98, 0.99], coords identical to cache 6/6
+[15/20] B075HXJPW6 best 19.07 | none (16.37, 16.08) down 0 | own (16.49, 15.35) down 0 | appearance (16.25, 15.41) down 0 (201s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], coords identical to cache 6/6
+[16/20] B075X2LKNZ best 21.59 | none (20.82, 21.18) down 0 | own (21.19, 21.11) down 0 | appearance (21.36, 21.57) down 0 (171s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [0.98, 0.99, 0.9, 0.99, 1.0, 0.99], coords identical to cache 6/6
+[17/20] B075X4F56V best 20.63 | none (15.93, 16.95) down 0 | own (13.87, 16.63) down 0 | appearance (15.64, 16.44) down 1 (178s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [0.95, 1.0, 1.0, 1.0, 1.0, 1.0], coords identical to cache 6/6
+[18/20] B075X4J169 best 20.28 | none (18.34, 18.22) down 0 | own (18.88, 18.21) down 0 | appearance (18.57, 17.66) down 0 (192s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [1.0, 1.0, 1.0, 0.99, 0.98, 1.0], coords identical to cache 6/6
+[19/20] B075X5HB25 best 19.90 | none (16.18, 15.76) down 0 | own (16.41, 15.54) down 0 | appearance (15.96, 15.56) down 0 (195s)
+[97m[INFO ] Using camera conditions provided by the user[0m
+   raw SAM pose up: [-0.98, -0.99, -0.99, 1.0, -0.96, -0.99], coords identical to cache 6/6
+[20/20] B075YL2S65 best 17.96 | none (17.11, 15.67) down 4 | own (16.89, 16.09) down 5 | appearance (17.31, 16.17) down 0 (181s)
+== mean over 20 objects: best single 19.85
+  none       post-hoc 17.09  in-loop 17.77  (in-loop > best single in 1/20)
+  own        post-hoc 17.29  in-loop 17.93  (in-loop > best single in 1/20)
+  appearance post-hoc 17.26  in-loop 17.63  (in-loop > best single in 2/20)
+  raw SAM pose over 120 views: up 95 down 14 sideways 11
+done

@@ -1,0 +1,13 @@
+# Objects the training monitor exports at every checkpoint (scripts/watch_monitor.py).
+# Each object: explicit input view ids, or a source view + n (its n-1 nearest cameras join it).
+source: abo
+source_args: {root: /data/datasets/ABO}
+objects:
+  - {obj: B000S6N026, source_view: 0, n: 8}    # paper shredder (validated in docs/background.md)
+  - {obj: B002CM3J2A, source_view: 8, n: 8}    # table + two chairs
+  - {obj: B007IHF36E, source_view: 0, n: 4}    # val split
+eval_views: rest
+render_res: 256
+max_gaussians: 300000
+gt_points: 150000
+levels: 2
