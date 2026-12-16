@@ -8,24 +8,29 @@ through a file, and the response is read back from a file the window writes with
     python3 scripts/tp_submit.py train --config configs/abo_train.yaml --exp abo-v1 [--gpus 1] [--dry-run]   # A100
     python3 scripts/tp_submit.py cache --config configs/abo_train.yaml --split train --shards 8 [--dry-run]
 
-Before submitting it checks that the working tree is clean and HEAD is pushed to origin/dev (the
-platform clones dev). For `train` it then deploys HEAD to remoteGPU and starts watch_monitor.py there
+Submit only after explicit approval. The checkout must match the published platform branch. For `train` it then deploys HEAD to remoteGPU and starts watch_monitor.py there
 (scripts/start_watch.sh), so monitor results appear as the run writes checkpoints.
 """
 
 import argparse
 import json
+import os
+import shlex
 import subprocess
 import sys
 import time
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
 
 REPO = Path(__file__).resolve().parent.parent
 RUNS = "/data/datasets/jinsen/SAM3D2GS/runs"
+DEFAULT_SOURCE = "https://github.com/JensynLo/MVSAM3D.git"
+DEFAULT_BRANCH = "main"
 BASE = {
     "teamspace": "toolagentdev", "cluster": 1, "projectId": 49, "workers": 1,
     "image": "registry-zhongwei-k8s.qunhequnhe.com/ai-training/jinsen/vggt-ff:20260804-0934",
-    "gitSource": "https://gitlab.qunhequnhe.com/jinsen/mvsam.git", "gitbranch": "dev", "shell": "bash",
+    "gitSource": DEFAULT_SOURCE, "gitbranch": DEFAULT_BRANCH, "shell": "bash",
     "submitPriority": 100, "faultTolerant": False,
     "customMounts": [{"type": "BUILTIN", "mountPath": "/data_slow"},
                      {"type": "PVC", "pvcName": "alluxio-alluxio-csi-fuse-pvc", "subPath": "training-toolagentdev", "mountPath": "/data"}],
@@ -36,36 +41,61 @@ def sh(*cmd, **kw):
     return subprocess.run(cmd, cwd=REPO, check=True, capture_output=True, text=True, **kw).stdout.strip()
 
 
+def checkout():
+    source = os.environ.get("MVSAM_TP_SOURCE", DEFAULT_SOURCE)
+    branch = os.environ.get("MVSAM_TP_BRANCH", DEFAULT_BRANCH)
+    workdir = os.environ.get("MVSAM_TP_WORKDIR", "code/MVSAM3D/MVSAM")
+    url = urlsplit(source)
+    if (url.scheme != "https" or not url.hostname or url.username is not None
+            or url.query or url.fragment or not url.path.strip("/")):
+        sys.exit("MVSAM_TP_SOURCE must be an HTTPS repository URL without credentials")
+    if not branch or not workdir or Path(workdir).is_absolute() or ".." in Path(workdir).parts:
+        sys.exit("Set a branch and a relative platform working directory")
+    return source, branch, workdir
+
+
 def check_git():
+    source, branch, _ = checkout()
+    url = urlsplit(source)
     if sh("git", "status", "--porcelain", "--untracked-files=no"):
-        sys.exit("working tree has uncommitted changes; commit and push to dev first")
-    sh("git", "fetch", "-q", "origin", "dev")
-    if sh("git", "rev-parse", "HEAD") != sh("git", "rev-parse", "origin/dev"):
-        sys.exit("HEAD is not origin/dev; push to dev first (the platform clones dev)")
+        sys.exit("working tree has uncommitted changes; use a clean checkout of the target revision")
+    origin = sh("git", "remote", "get-url", "origin")
+    if origin.removesuffix(".git") not in (source.removesuffix(".git"),
+                                          f"git@{url.hostname}:{url.path.lstrip('/')}".removesuffix(".git")):
+        sys.exit("origin must match the repository cloned by the training platform")
+    ref = f"refs/heads/{branch}"
+    remote = sh("git", "ls-remote", "--heads", "origin", ref)
+    revision = next((sha for sha, name in (row.split() for row in remote.splitlines()) if name == ref), None)
+    if not revision:
+        sys.exit(f"origin/{branch} does not exist. Use --dry-run until the branch is published.")
+    if sh("git", "rev-parse", "HEAD") != revision:
+        sys.exit(f"HEAD is not origin/{branch}. The platform clones the published branch.")
     return sh("git", "rev-parse", "--short", "HEAD")
 
 
 def tp(args: str, target: str, tag: str, timeout=120) -> str:
     """Run `tp <args>` in the tmux window `target`; returns its stdout."""
-    out = Path(f"/tmp/mvsam_tp_{tag}.out")
-    out.unlink(missing_ok=True)
-    cmd = (f'export no_proxy="localhost,127.0.0.1,::1,10.0.0.0/8,.qunhequnhe.com,.kujiale.com" NO_PROXY="$no_proxy"; '
-           f"tp {args} > {out}.part 2>&1; mv {out}.part {out}")
-    subprocess.run(["tmux", "send-keys", "-t", target, cmd, "Enter"], check=True)
-    for _ in range(timeout):
-        if out.exists():
-            return out.read_text()
-        time.sleep(1)
-    sys.exit(f"no answer from tp in tmux {target} after {timeout}s")
+    with TemporaryDirectory(prefix="mvsam_tp_") as folder:
+        out = Path(folder) / "response"
+        quoted = shlex.quote(str(out))
+        cmd = (f'export no_proxy="localhost,127.0.0.1,::1,10.0.0.0/8,.qunhequnhe.com,.kujiale.com" NO_PROXY="$no_proxy"; '
+               f"tp {args} > {quoted}.part 2>&1; mv {quoted}.part {quoted}")
+        subprocess.run(["tmux", "send-keys", "-t", target, cmd, "Enter"], check=True)
+        for _ in range(timeout):
+            if out.exists():
+                return out.read_text()
+            time.sleep(1)
+    sys.exit(f"no answer from tp for {tag} in tmux {target} after {timeout}s")
 
 
 def submit(body, dry, target):
     print(json.dumps(body, indent=1, ensure_ascii=False))
     if dry:
         return None
-    f = Path(f"/tmp/mvsam_tp_body_{body['jobName']}.json")
-    f.write_text(json.dumps(body))
-    r = tp(f"jobs submit --body=\"$(cat {f})\" --pretty", target, body["jobName"])
+    with TemporaryDirectory(prefix="mvsam_tp_") as folder:
+        f = Path(folder) / "body.json"
+        f.write_text(json.dumps(body))
+        r = tp(f'jobs submit --body="$(cat {shlex.quote(str(f))})" --pretty', target, body["jobName"])
     print(r)
     if '"jobId"' not in r and '"id"' not in r:
         sys.exit("submit did not return a job id; check the response above (do not resubmit blindly)")
@@ -86,24 +116,26 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--tmux", default="MVSAM:4", help="tmux window with network access to tp")
     args, extra = ap.parse_known_args()
+    source, branch, workdir = checkout()
+    base = {**BASE, "gitSource": source, "gitbranch": branch}
     rev = check_git() if not args.dry_run else "dry"
-    # per-GPU requests used by earlier jobs: A100 12 cores / 116 GiB, 5090DV2 10 cores / 35 GiB
+    # per-GPU requests: A100 12 cores / 116 GiB, 5090DV2 10 cores / 35 GiB
     card = args.gpu_card or ("A100" if args.kind == "train" else "5090DV2")
     per = {"A100": (12, 116), "5090DV2": (10, 35)}.get(card, (10, 35))
     res = {"gpuCard": card, "cpus": per[0] * args.gpus, "memorys": per[1] * args.gpus}
     if args.kind == "train":
         assert args.exp, "--exp"
         out = f"{RUNS}/{args.exp}"
-        body = {**BASE, **res, "gpus": args.gpus, "jobName": f"mvsam-{args.exp}", "jobDescribe": f"MVSAM train {args.exp} @{rev}",
-                "cmd": f"cd code/mvsam; bash scripts/tp_train.sh {args.config} {out} {' '.join(extra)}"}
+        body = {**base, **res, "gpus": args.gpus, "jobName": f"mvsam-{args.exp}", "jobDescribe": f"MVSAM train {args.exp} @{rev}",
+                "cmd": f"cd {shlex.quote(workdir)} && bash scripts/tp_train.sh {args.config} {out} {' '.join(extra)}"}
         r = submit(body, args.dry_run, args.tmux)
         if r is not None:
             subprocess.run(["bash", "scripts/start_watch.sh", out, args.monitor_config, str(args.port)], cwd=REPO, check=True)
     else:
         for i in range(args.shards):
-            body = {**BASE, **res, "gpus": 1, "jobName": f"mvsam-cache-{args.split}-{i}of{args.shards}-{rev}",
+            body = {**base, **res, "gpus": 1, "jobName": f"mvsam-cache-{args.split}-{i}of{args.shards}-{rev}",
                     "jobDescribe": f"MVSAM cache {args.split} {i}/{args.shards} @{rev}",
-                    "cmd": f"cd code/mvsam; bash scripts/tp_cache.sh {args.config} {args.split} {i}/{args.shards} {' '.join(extra)}"}
+                    "cmd": f"cd {shlex.quote(workdir)} && bash scripts/tp_cache.sh {args.config} {args.split} {i}/{args.shards} {' '.join(extra)}"}
             submit(body, args.dry_run, args.tmux)
 
 
