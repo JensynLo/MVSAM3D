@@ -1,27 +1,37 @@
-import sys, json, time, glob
-sys.path.insert(0, "/data/datasets/jinsen/SAM3D2GS/code")
-import numpy as np, torch
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import numpy as np
+import torch
+
 from sam3d2gs.data import get_source
 from sam3d2gs.data.cache import cached_objects, pool_path
 from sam3d2gs.data.samplers import nearest_views, view_directions
+from sam3d2gs.geometry.align import cube_rotations, similarity_parts
 from sam3d2gs.pipeline import load_results, reorient
-from sam3d2gs.geometry.align import similarity_parts, cube_rotations
+
 torch.set_grad_enabled(False)
 src = get_source("abo"); CACHE = "/data/datasets/jinsen/SAM3D2GS/cache/abo"
 rots = cube_rotations()
 
-print("== part 2: 20 val objects x 6 input views: PSNR post-hoc / in-loop", flush=True)
-from sam3d2gs.sam3d.runner import Sam3DRunner
+print("== 20 val objects x 6 input views: PSNR post-hoc / in-loop", flush=True)
 from sam3d2gs.engine import gt_tensors, render_views
-from sam3d2gs.fusion.model import fuse
 from sam3d2gs.fusion.inloop import slat_inloop
+from sam3d2gs.fusion.model import fuse
+from sam3d2gs.sam3d.runner import Sam3DRunner
+
 runner = Sam3DRunner()
 from sam3d2gs.depth.da3 import DA3Depth, backproject
 from sam3d2gs.geometry.align import pose_to_affine
+
 da3 = DA3Depth()
 raw_up = []
 def score(model, ev, gt_rgb, gt_mask):
-    g, rgb, alpha = render_views(runner, model, ev, 256)
+    _g, rgb, _alpha = render_views(runner, model, ev, 256)
     return round((-10 * torch.log10(((rgb - gt_rgb) ** 2).mean((1, 2, 3)))).mean().item(), 2)
 rows = []
 objs = cached_objects(CACHE, src.list_objects("val"))[:20]
@@ -53,9 +63,10 @@ for i, obj in enumerate(objs):
     rows.append(row)
     print(f"   raw SAM pose up: {[round(u, 2) for u in raw_up[-6:]]}, coords identical to cache {same}/6", flush=True)
     print(f"[{i + 1}/{len(objs)}] {obj} best {row['best']:.2f} | none {row['none']} down {row['none_up']} | own {row['own']} down {row['own_up']} | appearance {row['appearance']} down {row['appearance_up']} ({time.time() - t0:.0f}s)", flush=True)
-json.dump(rows, open("/dev/shm/own.json", "w"), indent=1)
+with Path(os.environ.get("MVSAM_ORIENTATION_OUT", "/dev/shm/own.json")).open("w") as output:
+    json.dump(rows, output, indent=1)
 m = lambda k, j: float(np.mean([r[k][j] for r in rows]))
-print("== mean over %d objects: best single %.2f" % (len(rows), np.mean([r["best"] for r in rows])))
+print(f"== mean over {len(rows)} objects: best single {np.mean([r['best'] for r in rows]):.2f}")
 for k in ("none", "own", "appearance"):
     print(f"  {k:10s} post-hoc {m(k, 0):.2f}  in-loop {m(k, 1):.2f}  (in-loop > best single in {sum(r[k][1] > r['best'] for r in rows)}/{len(rows)})")
 ru = np.array(raw_up)
