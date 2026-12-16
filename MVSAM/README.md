@@ -32,8 +32,12 @@ ty check .
 | 环境变量 | 默认值 | 用途 |
 |---|---|---|
 | `MVSAM_TP_SOURCE` | `https://github.com/JensynLo/MVSAM3D.git` | 平台可读取的 HTTPS 仓库地址，凭据由平台管理 |
-| `MVSAM_TP_BRANCH` | `main` | 已发布的分支 |
+| `MVSAM_TP_BRANCH` | `github/mvsam` | GitHub 独立训练分支 |
 | `MVSAM_TP_WORKDIR` | `code/MVSAM3D/MVSAM` | 平台工作区内包含 `scripts/` 的相对路径 |
+
+默认从 GitHub 的 `github/mvsam` 分支加载代码。分支不存在时，正式提交会停止，不会回退到 `main` 或 GitLab。
+
+GitLab 的 `dev` 在其独立检出目录中使用。指定其他仓库时，必须同时设置 `MVSAM_TP_SOURCE`、`MVSAM_TP_BRANCH` 和 `MVSAM_TP_WORKDIR`。建议仅对单次命令设置这些变量。
 
 平台必须能检出该仓库。正式提交要求本地已跟踪文件无修改，`origin` 对应所选仓库，且 HEAD 等于所选远端分支的提交。离线检查无法证明平台有读取权限或工作目录正确。
 

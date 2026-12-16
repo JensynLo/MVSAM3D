@@ -26,7 +26,7 @@ from urllib.parse import urlsplit
 REPO = Path(__file__).resolve().parent.parent
 RUNS = "/data/datasets/jinsen/SAM3D2GS/runs"
 DEFAULT_SOURCE = "https://github.com/JensynLo/MVSAM3D.git"
-DEFAULT_BRANCH = "main"
+DEFAULT_BRANCH = "github/mvsam"
 BASE = {
     "teamspace": "toolagentdev", "cluster": 1, "projectId": 49, "workers": 1,
     "image": "registry-zhongwei-k8s.qunhequnhe.com/ai-training/jinsen/vggt-ff:20260804-0934",
@@ -43,6 +43,10 @@ def sh(*cmd, **kw):
 
 def checkout():
     source = os.environ.get("MVSAM_TP_SOURCE", DEFAULT_SOURCE)
+    if source.removesuffix(".git") != DEFAULT_SOURCE.removesuffix(".git") and not (
+        os.environ.get("MVSAM_TP_BRANCH") and os.environ.get("MVSAM_TP_WORKDIR")
+    ):
+        sys.exit("For another repository, set both MVSAM_TP_BRANCH and MVSAM_TP_WORKDIR")
     branch = os.environ.get("MVSAM_TP_BRANCH", DEFAULT_BRANCH)
     workdir = os.environ.get("MVSAM_TP_WORKDIR", "code/MVSAM3D/MVSAM")
     url = urlsplit(source)

@@ -60,6 +60,39 @@ class TestSubmission(unittest.TestCase):
                                    "/data/datasets/jinsen/SAM3D2GS/runs/example --train.lr=1e-3")
         assert job["gpus"] == 2
 
+    def test_default_github_branch(self):
+        for job in (payload("train", "--exp", "example"), payload("cache", "--shards", "1")):
+            self.assertEqual(job["gitSource"], "https://github.com/JensynLo/MVSAM3D.git")
+            self.assertEqual(job["gitbranch"], "github/mvsam")
+            self.assertTrue(job["cmd"].startswith("cd code/MVSAM3D/MVSAM && bash "))
+
+    def test_external_source_requires_its_own_checkout(self):
+        from scripts import tp_submit
+
+        with patch.dict(os.environ, MVSAM_TP_SOURCE="https://gitlab.example.org/team/model.git"):
+            for override in ({}, {"MVSAM_TP_BRANCH": "dev"}, {"MVSAM_TP_WORKDIR": "code/model"}):
+                with (
+                    self.subTest(override=override),
+                    patch.dict(os.environ, override),
+                    self.assertRaisesRegex(SystemExit, "MVSAM_TP_BRANCH.*MVSAM_TP_WORKDIR"),
+                ):
+                    tp_submit.checkout()
+
+    def test_default_branch_preflight(self):
+        from scripts import tp_submit
+
+        remote = "git@github.com:JensynLo/MVSAM3D.git"
+        replies = ["", remote, "abc\trefs/heads/github/mvsam", "abc", "abc"]
+        with patch.object(tp_submit, "sh", side_effect=replies) as sh:
+            self.assertEqual(tp_submit.check_git(), "abc")
+            sh.assert_any_call("git", "ls-remote", "--heads", "origin", "refs/heads/github/mvsam")
+        with (
+            patch.object(tp_submit, "sh", side_effect=["", remote, "abc\trefs/heads/main"]),
+            self.assertRaisesRegex(SystemExit, "origin/github/mvsam does not exist"),
+        ):
+            tp_submit.check_git()
+
+    @patch.dict(os.environ, MVSAM_TP_BRANCH="main")
     def test_training_checkout(self):
         job = payload("cache", "--shards", "1")
         assert job["gitSource"] == "https://github.com/JensynLo/MVSAM3D.git"
@@ -86,6 +119,7 @@ class TestSubmission(unittest.TestCase):
         self.assertNotEqual(*paths)
         self.assertFalse(any(p.exists() for p in paths))
 
+    @patch.dict(os.environ, MVSAM_TP_BRANCH="main")
     def test_platform_preflight(self):
         from scripts import tp_submit
 
