@@ -8,19 +8,19 @@ w2c is OpenCV (x right, y down, z forward), in the dataset's world units.
 """
 
 from dataclasses import dataclass, field
-from typing import Optional, Protocol
+from typing import Protocol
 
 import numpy as np
 
 
 @dataclass
 class View:
-    image: Optional[np.ndarray]            # (H, W, 3) uint8; None when loaded with images=False
+    image: np.ndarray | None            # (H, W, 3) uint8; None when loaded with images=False
     mask: np.ndarray                       # (H, W) bool, object foreground
     K: np.ndarray                          # (3, 3)
     w2c: np.ndarray                        # (4, 4)
-    depth: Optional[np.ndarray] = None     # z-depth, 0 = none; evaluation only
-    depth_K: Optional[np.ndarray] = None   # K of `depth` when its resolution differs from the image
+    depth: np.ndarray | None = None     # z-depth, 0 = none; evaluation only
+    depth_K: np.ndarray | None = None   # K of `depth` when its resolution differs from the image
 
     @property
     def c2w(self) -> np.ndarray:
@@ -29,6 +29,8 @@ class View:
     @property
     def rgba(self) -> np.ndarray:
         """SAM 3D's input format: RGB + mask as alpha."""
+        if self.image is None:
+            raise ValueError("View.rgba requires RGB data. Load the view with images=True.")
         return np.concatenate([self.image, (self.mask * 255).astype(np.uint8)[..., None]], -1)
 
 
@@ -36,7 +38,7 @@ class View:
 class ObjectRecord:
     obj_id: str
     views: list = field(default_factory=list)  # list[View]; indices are the dataset's view ids
-    view_ids: Optional[list] = None            # ids of `views` when only a subset was loaded
+    view_ids: list | None = None            # ids of `views` when only a subset was loaded
 
     def __post_init__(self):
         if self.view_ids is None:
@@ -57,6 +59,6 @@ class ObjectSource(Protocol):
         """(Ks, w2cs) of all views, cheap (no images), for view selection."""
         ...
 
-    def load(self, obj_id: str, views: Optional[list] = None, depth: bool = False, images: bool = True) -> ObjectRecord:
+    def load(self, obj_id: str, views: list | None = None, depth: bool = False, images: bool = True) -> ObjectRecord:
         """images=False: masks and cameras only (cheap; e.g. for carving)."""
         ...

@@ -11,7 +11,6 @@
 import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Optional
 
 import cv2
 import numpy as np
@@ -23,23 +22,24 @@ class ABOSource:
     def __init__(self, root: str = "/data/datasets/ABO"):
         self.root = Path(root)
 
-    # ------------------------------------------------------------------ index
-    @lru_cache(maxsize=1)
+    # Each cache is bounded and keyed by source so reopening a dataset reads fresh metadata.
+    @lru_cache(maxsize=1)  # noqa: B019 - preserve source-based eviction
     def _split(self) -> dict:
         val = sorted(json.loads((self.root / "split.json").read_text())["val_scenes"])
         rendered = sorted(p.name for p in (self.root / "rendered").iterdir()
                           if (p / "camera_params.json").exists())
         vs = set(val)
-        return {"val": [o for o in val if o in set(rendered)], "train": [o for o in rendered if o not in vs]}
+        available = set(rendered)
+        return {"val": [o for o in val if o in available], "train": [o for o in rendered if o not in vs]}
 
     def list_objects(self, split: str) -> list:
         return self._split()[split]
 
-    @lru_cache(maxsize=256)
+    @lru_cache(maxsize=256)  # noqa: B019 - preserve source-based eviction
     def _frames(self, obj: str) -> tuple:
         return tuple(json.loads((self.root / "rendered" / obj / "camera_params.json").read_text())["frames"])
 
-    @lru_cache(maxsize=256)
+    @lru_cache(maxsize=256)  # noqa: B019 - preserve source-based eviction
     def _depth_frames(self, obj: str) -> tuple:
         return tuple(json.loads((self.root / "depth512" / obj / "camera_params.json").read_text())["frames"])
 
@@ -58,7 +58,7 @@ class ABOSource:
         d[~np.isfinite(d) | (d > 1e4)] = 0
         return d
 
-    def load(self, obj: str, views: Optional[list] = None, depth: bool = False, images: bool = True) -> ObjectRecord:
+    def load(self, obj: str, views: list | None = None, depth: bool = False, images: bool = True) -> ObjectRecord:
         frames = self._frames(obj)
         ids = list(range(len(frames))) if views is None else [int(v) for v in views]
         out = []
