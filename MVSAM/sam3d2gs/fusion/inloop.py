@@ -13,6 +13,8 @@ There is a single latent: 8 dims per active voxel of the fused structure in the 
 All views therefore denoise the same object instead of generating their own.
 """
 
+import itertools
+
 import numpy as np
 import torch
 
@@ -37,7 +39,7 @@ def _carry(coords_ref, A_ref, A_view):
     return coords, inv, first, inside
 
 
-def _frame(runner, coords_ref, A_ref, A, rgba=None, cond=None):
+def prepare_frame(runner, coords_ref, A_ref, A, rgba=None, cond=None):
     c, inv, first, inside = _carry(coords_ref, A_ref, A)
     if cond is None:
         slat_input, _ = runner._preprocess(rgba, runner.slat_preprocessor)
@@ -59,19 +61,30 @@ def slat_inloop(runner, models, rgbas, weighting="vis", seed=42, **fuse_kw) -> V
     M, N = len(coords_ref), len(used)
     W = struct.weights[:, act] if weighting == "vis" else torch.full((N, M), 1.0 / N, device=coords_ref.device)
 
-    gen, dev = runner.slat_gen, runner.device
-    views = []
-    with dev:
-        for j, m in enumerate(used):
-            c, inv, first, inside = _carry(coords_ref, struct.affine, m.affine)
-            W[j] = W[j] * inside
-            slat_input, _ = runner._preprocess(rgba_of[id(m)], runner.slat_preprocessor)
-            with torch.autocast(device_type="cuda", dtype=runner.dtype):
-                cond = runner.slat_emb(**slat_input)
-            cb = torch.cat([torch.zeros_like(c[:, :1]), c], 1).int().cpu().numpy()
-            views.append((cond, cb, inv, first))
-        W = W / W.sum(0, keepdim=True).clamp_min(1e-12)
+    with runner.device:
+        frames = [prepare_frame(runner, coords_ref, struct.affine, m.affine, rgba_of[id(m)]) for m in used]
+    out = joint_denoise(runner, struct, frames, W, seed, coords_ref=coords_ref)
+    out.stats = {**struct.stats, "inloop_voxels": M, "weighting": weighting}
+    return out
 
+
+@torch.no_grad()
+def joint_denoise(runner, struct, frames, weights_at, seed=42, *, coords_ref=None) -> ViewModel:
+    """Integrate a shared latent using fixed weights or an experimental per-step policy."""
+    if coords_ref is None:
+        coords_ref = torch.argwhere(struct.active)
+    gen = runner.slat_gen
+    M = len(coords_ref)
+    inside = torch.stack([frame["inside"] for frame in frames])
+
+    def normalize(w):
+        masked = w * inside
+        return masked / masked.sum(0, keepdim=True).clamp_min(1e-12)
+
+    with runner.device:
+        scheduled = callable(weights_at)
+        if not scheduled:
+            W = normalize(weights_at)
         # same schedule and dynamics as the generator's own generate_iter (FlowMatching; ShortCut adds d)
         if hasattr(gen, "_prepare_t_and_d"):
             t_seq, d = gen._prepare_t_and_d()
@@ -81,17 +94,20 @@ def slat_inloop(runner, models, rgbas, weighting="vis", seed=42, **fuse_kw) -> V
             dyn = lambda xx, t, cond, cb: gen._generate_dynamics(xx, t, cond, cb)
         torch.manual_seed(seed)
         x = torch.randn(M, 8, device=coords_ref.device)  # the one shared latent
-        for t0, t1 in zip(t_seq[:-1], t_seq[1:]):
+        for i, (t0, t1) in enumerate(itertools.pairwise(t_seq)):
+            if scheduled:
+                W = normalize(weights_at(i, len(t_seq) - 1))
             v = torch.zeros_like(x)
-            for j, (cond, cb, inv, first) in enumerate(views):
+            for j, frame in enumerate(frames):
+                if scheduled and not bool((W[j] > 0).any()):
+                    continue
                 with torch.autocast(device_type="cuda", dtype=runner.dtype):
-                    vj = dyn(x[first][None], t0, cond, cb)[0].float()
-                v += W[j][:, None] * vj[inv]
+                    vj = dyn(x[frame["first"]][None], t0, frame["cond"], frame["cb"])[0].float()
+                v += W[j][:, None] * vj[frame["inv"]]
             x = x + float(t1 - t0) * v
     feats = x * runner.slat_std + runner.slat_mean
     feat = torch.zeros_like(struct.feat)
     feat[:, coords_ref[:, 0], coords_ref[:, 1], coords_ref[:, 2]] = feats.T
     out = ViewModel(occ=struct.occ, feat=feat, affine=struct.affine, cams=struct.cams, residual=struct.residual,
                     members=struct.members)
-    out.stats = {**struct.stats, "inloop_voxels": M, "weighting": weighting}
     return out

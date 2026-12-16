@@ -30,6 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+
 import cv2
 import numpy as np
 import torch
@@ -38,8 +39,8 @@ from sam3d2gs.data import get_source
 from sam3d2gs.data.cache import cached_objects, pool_path
 from sam3d2gs.data.samplers import nearest_views, view_directions
 from sam3d2gs.engine import gt_tensors, render_views
-from sam3d2gs.fusion.inloop import _frame
-from sam3d2gs.fusion.model import ViewModel, fuse
+from sam3d2gs.fusion.inloop import joint_denoise, prepare_frame
+from sam3d2gs.fusion.model import fuse
 from sam3d2gs.geometry.align import RES, pose_to_affine
 from sam3d2gs.metrics import image_metrics
 from sam3d2gs.pipeline import load_results, reorient, save_results
@@ -85,38 +86,6 @@ def prepare(src, obj, runner, da3, out):
 
 
 # ------------------------------------------------------------------ joint denoising
-@torch.no_grad()
-def joint_denoise(runner, struct, frames, weights_at, seed=42) -> ViewModel:
-    """frames: dicts from _frame (each a generator in its own canonical cube, with its condition);
-    weights_at(i, n) -> (F, M) per-voxel frame weights of step i of n (normalised here, a frame whose cube
-    does not contain the voxel gets 0). One shared latent, one Euler step per step with the fused velocity."""
-    gen, dev = runner.slat_gen, runner.device
-    coords_ref = torch.argwhere(struct.active)
-    M = len(coords_ref)
-    inside = torch.stack([f["inside"] for f in frames]).float()
-    with dev:
-        t_seq = gen._prepare_t().to(coords_ref.device)
-        n = len(t_seq) - 1
-        torch.manual_seed(seed)
-        x = torch.randn(M, 8, device=coords_ref.device)
-        for i, (t0, t1) in enumerate(zip(t_seq[:-1], t_seq[1:])):
-            W = weights_at(i, n) * inside
-            W = W / W.sum(0, keepdim=True).clamp_min(1e-12)
-            v = torch.zeros_like(x)
-            for j, f in enumerate(frames):
-                if not bool((W[j] > 0).any()):
-                    continue
-                with torch.autocast(device_type="cuda", dtype=runner.dtype):
-                    vj = gen._generate_dynamics(x[f["first"]][None], t0, f["cond"], f["cb"])[0].float()
-                v += W[j][:, None] * vj[f["inv"]]
-            x = x + float(t1 - t0) * v
-    feats = x * runner.slat_std + runner.slat_mean
-    feat = torch.zeros_like(struct.feat)
-    feat[:, coords_ref[:, 0], coords_ref[:, 1], coords_ref[:, 2]] = feats.T
-    return ViewModel(occ=struct.occ, feat=feat, affine=struct.affine, cams=struct.cams, residual=struct.residual,
-                     members=struct.members)
-
-
 def onehot(idx, F):
     return torch.nn.functional.one_hot(idx, F).T.float()
 
@@ -135,7 +104,7 @@ def variants(runner, models, rgbas, names=None):
     W_vis = struct.weights[:, act]
     W_uni = torch.ones(F, M, device=W_vis.device)
     with runner.device:
-        frames = [_frame(runner, coords_ref, struct.affine, m.affine, rgba_of[id(m)]) for m in used]
+        frames = [prepare_frame(runner, coords_ref, struct.affine, m.affine, rgba_of[id(m)]) for m in used]
     inside = torch.stack([f["inside"] for f in frames]).float()
     # unseen voxels: the view whose cameras are nearest (and whose cube contains the voxel)
     L = (coords_ref.float() + 0.5) / RES - 0.5
@@ -167,7 +136,7 @@ def variants(runner, models, rgbas, names=None):
     run("sched40", frames, lambda i, n: W_uni if i < 0.4 * n else W_vis)
     order = [ref] + [j for j in range(F) if j != ref]
     run("stochastic", frames, lambda i, n: onehot(torch.full((M,), order[i % F], device=W_vis.device), F))
-    cat = _frame(runner, coords_ref, struct.affine, struct.affine, cond=torch.cat([f["cond"] for f in frames], 1))
+    cat = prepare_frame(runner, coords_ref, struct.affine, struct.affine, cond=torch.cat([f["cond"] for f in frames], 1))
     run("concat", [cat], lambda i, n: torch.ones(1, M, device=W_vis.device))
     run("vis_s7", frames, lambda i, n: W_vis, seed=7)
     return out, t, ref, {"active": M, "seen": int(seen.sum()), "views_used": F}
@@ -189,7 +158,7 @@ def sheet(rows, names, path):
     img = np.ascontiguousarray(img)
     for i, name in enumerate(names):
         cv2.putText(img, name, (4, 256 * i + 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (200, 0, 0), 1)
-    ok, buf = cv2.imencode(".jpg", cv2.cvtColor(img, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])
+    _ok, buf = cv2.imencode(".jpg", cv2.cvtColor(img, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])
     retry_io(write_atomic, path, buf.tobytes(), "wb", what=f"write {path.name}")
 
 

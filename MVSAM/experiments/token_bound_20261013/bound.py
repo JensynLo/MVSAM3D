@@ -1,4 +1,4 @@
-"""Upper bounds for a "fuse n views' condition tokens into one token set" network (docs/plan.md 13.4).
+"""Upper bounds for a "fuse n views' condition tokens into one token set" network (docs/plan.md 14).
 
 Same 20 val objects, 6 one-sided inputs and 9 held-out views as experiments/inloop_variants_20261013.
 Structure: stage 1 denoised jointly (one shared shape latent, joint_s1), orient "own", fuse() occupancy.
@@ -35,18 +35,23 @@ sys.path.insert(0, str(HERE.parent / "inloop_variants_20261013"))
 import numpy as np
 import torch
 import torch.nn.functional as F
+from run import (  # inloop_variants_20261013/run.py
+    CACHE,
+    evaluate,
+    sheet,
+    split,
+)
 
 from sam3d2gs.data import get_source
 from sam3d2gs.data.cache import cached_objects, pool_path
 from sam3d2gs.depth.da3 import backproject
 from sam3d2gs.engine import gt_tensors
+from sam3d2gs.fusion.inloop import joint_denoise, prepare_frame
 from sam3d2gs.fusion.model import ViewModel, fuse
 from sam3d2gs.geometry.align import MaskSet, pose_to_affine, register
 from sam3d2gs.geometry.camera import Cam
 from sam3d2gs.pipeline import load_results
 from sam3d2gs.utils import IO_ERRORS, retry_io, write_atomic
-
-from run import CACHE, _frame, evaluate, joint_denoise, sheet, split  # inloop_variants_20261013/run.py
 
 SHEET = ("enc_all", "enc_all_ln", "enc_inputs", "ref", "concat", "opt")
 
@@ -180,7 +185,7 @@ def process(src, runner, da3, enc, dino, obj, a):
 
     # condition tokens
     with runner.device:
-        conds = {v: _frame(runner, coords, struct.affine, struct.affine, view.rgba)["cond"] for v, view in zip(vids, inp)}
+        conds = {v: prepare_frame(runner, coords, struct.affine, struct.affine, view.rgba)["cond"] for v, view in zip(vids, inp)}
     cat = torch.cat([conds[v] for v in vids], 1)
     held = flow.pairs(a.eval_pairs, seed=12345)
     fm = {f"view_{v}": flow.report(c, *held) for v, c in conds.items()}
@@ -202,7 +207,7 @@ def process(src, runner, da3, enc, dino, obj, a):
     t0 = time.time()
     for name, c in (("ref", conds[ref_vid]), ("concat", cat), ("opt", tok.to(conds[ref_vid].dtype))):
         with runner.device:
-            fr = _frame(runner, coords, struct.affine, struct.affine, cond=c)
+            fr = prepare_frame(runner, coords, struct.affine, struct.affine, cond=c)
         out[name] = joint_denoise(runner, struct, [fr], ones, seed=42)
     row["t_sample"] = round(time.time() - t0, 1)
 

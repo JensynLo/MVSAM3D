@@ -21,17 +21,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
 import torch
+from run import CACHE, evaluate, sheet, split, variants
 
 from sam3d2gs.data import get_source
 from sam3d2gs.data.cache import cached_objects, pool_path
 from sam3d2gs.depth.da3 import backproject
 from sam3d2gs.engine import gt_tensors
+from sam3d2gs.fusion.inloop import joint_denoise, prepare_frame
+from sam3d2gs.fusion.model import fuse
 from sam3d2gs.geometry.align import MaskSet, pose_to_affine, register
 from sam3d2gs.pipeline import ViewResult, load_results
 from sam3d2gs.utils import IO_ERRORS, retry_io, write_atomic
-
-from run import CACHE, _frame, evaluate, joint_denoise, sheet, split, variants
-from sam3d2gs.fusion.model import fuse
 
 SHEET = ("indep_best_single", "joint_best_single", "indep_posthoc", "joint_posthoc", "indep_refstruct_concat", "joint_refstruct_concat")
 
@@ -81,9 +81,9 @@ def process(src, runner, da3, obj, s2_names):
         own = fuse([ref_m])
         coords_ref = torch.argwhere(own.active)
         with runner.device:
-            conds = [_frame(runner, coords_ref, own.affine, own.affine, v.rgba)["cond"] for v in inp]
-            cat = _frame(runner, coords_ref, own.affine, own.affine, cond=torch.cat(conds, 1))
-        fused["refstruct_concat"] = joint_denoise(runner, own, [cat], lambda i, n: torch.ones(1, len(coords_ref), device=coords_ref.device))
+            conds = [prepare_frame(runner, coords_ref, own.affine, own.affine, v.rgba)["cond"] for v in inp]
+            cat = prepare_frame(runner, coords_ref, own.affine, own.affine, cond=torch.cat(conds, 1))
+        fused["refstruct_concat"] = joint_denoise(runner, own, [cat], lambda i, n, coords=coords_ref: torch.ones(1, len(coords), device=coords.device))
         row[kind]["variants"].append("refstruct_concat")
         for name, m in fused.items():
             row[kind][name], imgs[f"{kind}_{name}"] = evaluate(runner, m, ev, gt, inp, gt_in)
