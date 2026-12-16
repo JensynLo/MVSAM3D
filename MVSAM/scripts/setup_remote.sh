@@ -6,7 +6,7 @@
 #   /data/datasets/jinsen/SAM3D2GS                code, runs/, third_party/ (DA3 source + weights)
 #   /data/datasets/sam3d/checkpoints/hf           SAM 3D + MoGe weights, symlinked (not copied)
 #
-# Usage (on remoteGPU):  bash /data/datasets/jinsen/SAM3D2GS/scripts/setup_remote.sh
+# Usage (on remoteGPU):  bash scripts/setup_remote.sh
 set -euo pipefail
 ROOT=/data/datasets/jinsen/SAM3D2GS
 SRC=/data/datasets/sam3d/checkpoints/hf
@@ -33,7 +33,7 @@ for f in config.json model.safetensors; do
     mv $W/$f.part $W/$f
   }
 done
-# sha256 recorded in the DA3 project (HANDOFF: 1e47a083...2592001, same as HF)
+# Check the DA3-GIANT-1.1 weight digest prefix before loading.
 sha=$(sha256sum $W/model.safetensors | cut -c1-8)
 [ "$sha" = "1e47a083" ] || { echo "DA3 weight sha256 mismatch: $sha"; exit 1; }
 

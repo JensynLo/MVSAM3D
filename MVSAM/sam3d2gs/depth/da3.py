@@ -1,6 +1,6 @@
 """Metric z-depth from DA3-GIANT-1.1 for a set of views with known (GT) cameras.
 
-Pose handling follows the DA3 project (DA3/src/da3gs/model.py, HANDOFF 3.7-3.8):
+Pose conventions for calibrated DA3 inputs:
   * normalize_poses: world = camera 0, translations / median distance of the other cameras
     (DA3's own _normalize_extrinsics degenerates for two views);
   * the depth is brought back to the given-pose units by the ratio of camera-centre spreads;
