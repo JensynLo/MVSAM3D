@@ -1,0 +1,8 @@
+# CPU regression suite. The standalone test files also run without pytest.
+numpy
+opencv-python
+PyYAML
+torch
+pytest==8.4.2
+ruff==0.17.4
+ty==1.4.0

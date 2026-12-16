@@ -1,0 +1,11 @@
+# Additional model code and CUDA-specific setup are described in README.md.
+numpy
+opencv-python
+PyYAML
+torch
+loguru
+omegaconf
+OpenEXR
+plyfile
+gsplat
+tensorboard
