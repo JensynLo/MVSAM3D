@@ -17,9 +17,8 @@ fuse(models):
   4. features: seen voxels -> weighted mean over the top-k seeing views (weights also x occupancy;
      k = 1: the nearest seeing view only); unseen active voxels -> the nearest model that occupies
      the voxel ("nearest", by camera distance) or the mean of all ("mean"), + the completion
-     network's correction. Views can generate different objects of the same input (B007: four
-     different cabinets): averaging blurs, taking the nearest view stitches them (worse, dev6 run,
-     2026-10-09); post-hoc fusion cannot reconcile them.
+     network's correction. Inconsistent shapes across views cause blur when averaged
+     and seams when selecting the nearest view.
   5. the network also says which unseen active voxels exist (keep logit; < 0 means removed, deleting the
      superset's excess). The keep head is supervised directly (engine.keep_loss: visual hull of the
      supervision views), not through the rendering: with train=True the hard decision is stored as a
@@ -32,12 +31,13 @@ differ by a cube rotation can be averaged as they are.
 """
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
 import torch
 import torch.nn.functional as F
 
-from ..geometry.align import RES, apply, similarity_parts
+from ..geometry.align import RES, similarity_parts
 from ..geometry.visibility import carve, visible
 
 
@@ -54,8 +54,8 @@ class ViewModel:
     cams: list                 # list[Cam] the model has seen
     residual: float = 0.0      # registration residual (px); fused: min of members
     members: list = field(default_factory=list)  # input view ids
-    keep: torch.Tensor = None  # (64, 64, 64) soft keep probability (training only)
-    feat_base: torch.Tensor = None  # (8, 64, 64, 64) features without the network (opacity floor)
+    keep: torch.Tensor | None = None  # (64, 64, 64) soft keep probability (training only)
+    feat_base: torch.Tensor | None = None  # (8, 64, 64, 64) features without the network (opacity floor)
 
     @staticmethod
     def from_sparse(coords, feats, affine, cams, residual, members, device="cuda"):
@@ -85,6 +85,17 @@ class ViewModel:
         return L @ A[:3, :3].T + A[:3, 3]
 
 
+# Fusion attaches metadata to a ViewModel without changing its serialized class.
+if TYPE_CHECKING:
+    class FusedViewModel(ViewModel):
+        used: list[ViewModel]
+        seen: torch.Tensor
+        weights: torch.Tensor
+        stats: dict
+else:
+    FusedViewModel = ViewModel
+
+
 def resample(m: ViewModel, X: torch.Tensor):
     """Occupancy (N,) and features (8, N) of model m at world points X."""
     Ainv = torch.as_tensor(np.linalg.inv(m.affine), dtype=torch.float32, device=X.device)
@@ -99,7 +110,7 @@ def resample(m: ViewModel, X: torch.Tensor):
 
 def fuse(models, k: int = 3, band: float = 1.5, net=None, ref=None, seen_occ: str = "max",
          unseen_occ: str = "vote", max_residual: float = 3.0, unseen_feat: str = "mean",
-         train: bool = False) -> ViewModel:
+         train: bool = False) -> FusedViewModel:
     """Fuse ViewModels (any number >= 1). `ref` forces the reference cube (a ViewModel)."""
     good = [m for m in models if m.residual <= max_residual] or [min(models, key=lambda m: m.residual)]
     dropped = [v for m in models if m not in good for v in m.members]
@@ -174,7 +185,7 @@ def fuse(models, k: int = 3, band: float = 1.5, net=None, ref=None, seen_occ: st
             keep = None
     feat = feat * active[None]
 
-    out = ViewModel(occ=occ.view(shape), feat=feat.view((8,) + shape), affine=ref.affine.copy(), cams=cams,
+    out = FusedViewModel(occ=occ.view(shape), feat=feat.view((8,) + shape), affine=ref.affine.copy(), cams=cams,
                     residual=min(m.residual for m in models), members=[v for m in models for v in m.members],
                     keep=None if keep is None else (keep * active).view(shape),
                     feat_base=None if feat_base is None else (feat_base * active[None]).view((8,) + shape))
