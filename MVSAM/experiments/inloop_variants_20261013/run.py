@@ -38,7 +38,7 @@ from sam3d2gs.data import get_source
 from sam3d2gs.data.cache import cached_objects, pool_path
 from sam3d2gs.data.samplers import nearest_views, view_directions
 from sam3d2gs.engine import gt_tensors, render_views
-from sam3d2gs.fusion.inloop import _carry
+from sam3d2gs.fusion.inloop import _frame
 from sam3d2gs.fusion.model import ViewModel, fuse
 from sam3d2gs.geometry.align import RES, pose_to_affine
 from sam3d2gs.metrics import image_metrics
@@ -85,16 +85,6 @@ def prepare(src, obj, runner, da3, out):
 
 
 # ------------------------------------------------------------------ joint denoising
-def _frame(runner, coords_ref, A_ref, A, rgba=None, cond=None):
-    c, inv, first, inside = _carry(coords_ref, A_ref, A)
-    if cond is None:
-        slat_input, _ = runner._preprocess(rgba, runner.slat_preprocessor)
-        with torch.autocast(device_type="cuda", dtype=runner.dtype):
-            cond = runner.slat_emb(**slat_input)
-    cb = torch.cat([torch.zeros_like(c[:, :1]), c], 1).int().cpu().numpy()
-    return {"cond": cond, "cb": cb, "inv": inv, "first": first, "inside": inside}
-
-
 @torch.no_grad()
 def joint_denoise(runner, struct, frames, weights_at, seed=42) -> ViewModel:
     """frames: dicts from _frame (each a generator in its own canonical cube, with its condition);

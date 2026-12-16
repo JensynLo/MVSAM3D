@@ -37,6 +37,16 @@ def _carry(coords_ref, A_ref, A_view):
     return coords, inv, first, inside
 
 
+def _frame(runner, coords_ref, A_ref, A, rgba=None, cond=None):
+    c, inv, first, inside = _carry(coords_ref, A_ref, A)
+    if cond is None:
+        slat_input, _ = runner._preprocess(rgba, runner.slat_preprocessor)
+        with torch.autocast(device_type="cuda", dtype=runner.dtype):
+            cond = runner.slat_emb(**slat_input)
+    cb = torch.cat([torch.zeros_like(c[:, :1]), c], 1).int().cpu().numpy()
+    return {"cond": cond, "cb": cb, "inv": inv, "first": first, "inside": inside}
+
+
 @torch.no_grad()
 def slat_inloop(runner, models, rgbas, weighting="vis", seed=42, **fuse_kw) -> ViewModel:
     """models: single-view ViewModels; rgbas: their (H, W, 4) inputs (image + mask), same order.
