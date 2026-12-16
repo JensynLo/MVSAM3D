@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Training-platform job entry (the platform clones the repo to code/mvsam):
-#   cd code/mvsam; bash experiments/token_bound_20261013/tp_job.sh <out dir> [bound.py args ...]
+# Training-platform job entry (the platform clones the repo to code/MVSAM3D/MVSAM):
+#   cd code/MVSAM3D/MVSAM; bash experiments/token_bound_20261013/tp_job.sh <out dir> [bound.py args ...]
 # One shard per visible GPU. The shared /data (Alluxio) drops out now and then, so the reference code
 # is copied to local disk first (each copy retried), and every shard restarts after a failure:
 # bound.py is resumable (finished objects are skipped) and retries its own /data reads and writes.
 # Weights are copied to local disk too: torch.load(mmap=True) straight from the job's Alluxio /data
-# reads a cold multi-GB checkpoint page by page and stalled for > 25 min (job 12096); a sequential
+# reads a cold multi-GB checkpoint page by page with high latency; a sequential
 # copy (size-checked, retried) is fast.
 # The platform deletes a failed pod with its logs, so the logs and memory snapshots are copied to
 # <out dir>/logs/ every minute (whole-file copies: /data in jobs takes no appends).
