@@ -35,7 +35,7 @@ def main():
     for n, xs in table.items():
         p = np.array([x["psnr"] for x in xs])
         d = p - base
-        f = lambda k: np.mean([x[k] for x in xs])
+        f = lambda k, xs=xs: np.mean([x[k] for x in xs])
         print(f"| {n} | {p.mean():.2f} | {f('ssim'):.3f} | {f('mask_iou'):.3f} | {f('psnr_in'):.2f} | "
               f"{d.mean():+.2f} ± {d.std(ddof=1) / np.sqrt(len(d)):.2f} | {(p > mean).sum()} | {(p > ref).sum()} | {(p > best).sum()} |")
     t = {n: np.mean([r["time_s"][n] for r in rows]) for n in rows[0]["time_s"]}

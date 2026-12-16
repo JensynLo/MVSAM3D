@@ -36,7 +36,7 @@ def main():
         p = {kind: np.array([get(r, kind, n)["psnr"] for r in rows]) for kind in ("indep", "joint")}
         for kind in ("indep", "joint"):
             xs = [get(r, kind, n) for r in rows]
-            f = lambda m: np.mean([x[m] for x in xs])
+            f = lambda m, xs=xs: np.mean([x[m] for x in xs])
             d = p[kind] - base
             dj = p["joint"] - p["indep"]
             se = lambda v: v.std(ddof=1) / np.sqrt(len(v))

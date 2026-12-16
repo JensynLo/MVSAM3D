@@ -25,7 +25,7 @@ def main():
     print("|---|---:|---:|---:|---:|---:|---:|")
     for m in METHODS:
         p = np.array([r[m]["psnr"] for r in rows])
-        f = lambda k: np.mean([r[m][k] for r in rows])
+        f = lambda k, m=m: np.mean([r[m][k] for r in rows])
         d = p - ref
         print(f"| {m} | {p.mean():.2f} | {f('ssim'):.3f} | {f('mask_iou'):.3f} | {f('psnr_in'):.2f} | "
               f"{d.mean():+.2f} ± {se(d):.2f} | {(p > ref).sum()} |")
