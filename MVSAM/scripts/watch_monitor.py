@@ -96,7 +96,7 @@ def ckpt_ready(path: Path, settle: float = 10.0) -> bool:
 
 def gpu_free_mib():
     out = subprocess.run(["nvidia-smi", "--query-gpu=index,memory.free", "--format=csv,noheader,nounits"],
-                         capture_output=True, text=True).stdout
+                         capture_output=True, text=True, check=False).stdout
     return {int(a): int(b) for a, b in (line.split(",") for line in out.strip().splitlines())}
 
 
@@ -168,7 +168,7 @@ def main():
             net, ck = load_net(req["ckpt"], monitor.runner)
             monitor.run(net, ck["config"]["model"], exp / "monitor" / name, {"step": ck["step"], "ckpt": req["ckpt"]})
             logger.info(f"{name} done in {time.time() - t0:.0f}s")
-        except Exception as e:  # keep watching; the step is marked so it is not retried forever
+        except Exception as e:  # noqa: BLE001 - record a failed step and continue watching
             logger.exception(f"{name} failed: {e}")
             (exp / "monitor" / name / "DONE").write_text(f"failed: {e}")
     if monitor is not None:

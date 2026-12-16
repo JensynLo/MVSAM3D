@@ -59,7 +59,7 @@ def main():
             vids = pool_views(source, obj, d["pool_size"])
             rec = source.load(obj, vids)
             results = forward_views(runner, da3, rec.views, vids)
-        except Exception as e:  # a broken object must not stop the shard
+        except Exception as e:  # noqa: BLE001 - isolate failures to one object in the shard
             logger.exception(f"{obj}: {e}")
             continue
         out = Path(d["cache_root"]) / obj
