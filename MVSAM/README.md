@@ -1,6 +1,6 @@
 # MVSAM
 
-多视角 SAM 3D 融合：把带 GT 位姿的 n 张图（常为单侧拍摄）生成一个完整物体的 3DGS。设计见 `docs/plan.md`，背景与此前实验见 `docs/background.md`。
+多视角 SAM 3D 融合：把带 GT 位姿的 n 张图（常为单侧拍摄）生成一个完整物体的 3DGS。设计见 `docs/plan.md`，研究背景与文献指标见 `docs/background.md`。
 
 1. 每个视角单独跑 SAM 3D 前向，得到 64³ 粗占用和每个活跃体素的 8 维 SLat feature。
 2. 用 DA3 深度和多视角 mask 配准，把各视角对齐到世界坐标。
@@ -8,6 +8,34 @@
    - 看得到的体素，按可见性取最近 k 个视角加权；
    - 没有任何视角看到的体素，由补全网络猜 feature。这是唯一需要训练的部分。
 4. 用冻结的高斯解码器把融合结果解码成 3DGS。
+
+## 运行环境
+
+从仓库根目录执行 `cd MVSAM`。所有命令均在该目录运行。源码和测试随仓库分发，无需设置全局 `PYTHONPATH`。参考模型、权重、训练数据和 GPU 运行环境需要单独提供。
+
+使用 Python 3.11。在独立环境中运行 `python -m pip install -r requirements-test.txt` 可安装 CPU 测试与检查工具。已有模型环境可直接运行下面的测试文件，无需 pytest。ICP 在没有 CUDA 时报告跳过。
+
+```bash
+for test in tests/test_core.py tests/test_abo.py tests/test_inloop.py tests/test_submission.py; do
+    python "$test" || exit 1
+done
+ruff check .
+ty check .
+```
+
+[requirements.txt](requirements.txt) 列出项目直接使用的运行包。完整验证还需要与 CUDA 匹配的 SAM 3D 环境、带 `paths.py` 和 `pipeline/inference.py` 的参考实现、模型权重。可执行 `python tests/test_attention.py` 和 `python tests/test_decoder_order.py`，或安装 pytest 后执行 `python -m pytest -q`。
+
+## 训练平台
+
+**只有用户明确确认提交任务后，才可正式运行训练或缓存任务。** 检查配置时使用 `--dry-run`，它不会连接平台、部署代码或启动监控。
+
+| 环境变量 | 默认值 | 用途 |
+|---|---|---|
+| `MVSAM_TP_SOURCE` | `https://github.com/JensynLo/MVSAM3D.git` | 平台可读取的 HTTPS 仓库地址，凭据由平台管理 |
+| `MVSAM_TP_BRANCH` | `main` | 已发布的分支 |
+| `MVSAM_TP_WORKDIR` | `code/MVSAM3D/MVSAM` | 平台工作区内包含 `scripts/` 的相对路径 |
+
+平台必须能检出该仓库。正式提交要求本地已跟踪文件无修改，`origin` 对应所选仓库，且 HEAD 等于所选远端分支的提交。离线检查无法证明平台有读取权限或工作目录正确。
 
 ## 代码
 
@@ -21,6 +49,7 @@
 | `sam3d2gs/depth/da3.py` | GT 位姿下的 DA3-GIANT 深度 |
 | `sam3d2gs/geometry/` | 位姿 → 世界、mask 配准（24 种立方体旋转）、可见性、雕刻 |
 | `sam3d2gs/fusion/` | `ViewModel` 与 `fuse()`、补全网络 `CompletionNet` |
+| `sam3d2gs/fusion/inloop.py` | `slat_inloop()` 在共享 SLat 上按可见性或均匀权重融合去噪速度 |
 | `sam3d2gs/render.py` | 世界坐标高斯、gsplat 渲染、`.ply` / `.splat` 导出 |
 | `sam3d2gs/monitor.py` | 融合树 monitor（L0 / L0r / L1 / L2 / ALL） |
 
@@ -36,8 +65,8 @@ python scripts/monitor.py --config configs/monitor_abo.yaml --ckpt <ckpt|none> -
 python tests/test_core.py                                                                   # 单元测试
 
 # 在 mac 上运行
-python3 scripts/tp_submit.py cache --config configs/abo_train.yaml --split train --shards 8
-python3 scripts/tp_submit.py train --config configs/abo_train.yaml --exp <exp>   # 同时在 remoteGPU 启动 watch_monitor
+python3 scripts/tp_submit.py cache --config configs/abo_train.yaml --split train --shards 8 --dry-run
+python3 scripts/tp_submit.py train --config configs/abo_train.yaml --exp example --dry-run
 bash scripts/open_monitor.sh 8790                                                 # 隧道（本地 18790）+ 出结果时自动打开网页
 ```
 

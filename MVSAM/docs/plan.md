@@ -1,7 +1,6 @@
-# MVSAM 重构与可学习融合：实施计划
+# MVSAM 多视角配准与融合设计
 
-> 2026-10-09。背景和此前实验见 `docs/background.md`（原 `init.md`）与共享盘上各结果目录的 README。
-> 本文是按此实现的计划，设计已在对话中逐节确认。
+算法背景见 [background.md](background.md)。运行入口和环境配置见 [README](../README.md)。
 
 ## 0. 目标
 
@@ -16,29 +15,9 @@
 
 ## 1. 数据接口（`sam3d2gs/data/types.py`）
 
-```python
-@dataclass
-class View:
-    image: np.ndarray                    # (H, W, 3) uint8
-    mask: np.ndarray                     # (H, W) bool
-    K: np.ndarray                        # (3, 3) OpenCV，像素中心在整数坐标
-    w2c: np.ndarray                      # (4, 4) OpenCV（GT 位姿）
-    depth: Optional[np.ndarray] = None   # z 深度，只用于评估；分辨率可以与 image 不同，附带 depth_K
-
-@dataclass
-class ObjectRecord:
-    obj_id: str
-    views: list[View]                    # 全部可用视角，不区分用途
-
-class ObjectSource(Protocol):            # 每个数据集写一个适配器
-    def list_objects(self, split: str) -> list[str]: ...
-    def load(self, obj_id: str, views: Optional[list[int]] = None) -> ObjectRecord: ...
-    def num_views(self, obj_id: str) -> int: ...
-
-class ViewSampler(Protocol):             # 划分输入视角与监督（或评估）视角
-    def split(self, record_or_n, rng) -> tuple[list[int], list[int]]: ...
-```
-
+- `View` 封装图像、mask、内参 K、OpenCV 世界到相机矩阵 w2c 与可选深度。像素中心位于整数坐标。关闭图像加载时 `image` 为 `None`，深度可以使用独立内参 `depth_K`。
+- `ObjectRecord` 通过 `view_ids` 将已加载的视角映射到数据集编号。`view(vid)` 按原始编号查找。
+- 数据集适配器实现 [ObjectSource](../sam3d2gs/data/types.py)，采样器在 [samplers.py](../sam3d2gs/data/samplers.py) 中按相机位姿选择输入和监督视角。
 - 适配器注册表：yaml 中写 `data.source: abo`。ABO 专用的逻辑（路径、`camera_params.json`、mask 文件名、`split.json`、深度 exr）全部放在 `sam3d2gs/data/abo.py`。
 - sampler 两种：
   - `nearest`：随机选一个源视角，取它和最近的 n−1 个视角作为输入，n 在 [n_min, n_max] 里随机；其余视角做监督。
@@ -111,7 +90,7 @@ class ViewSampler(Protocol):             # 划分输入视角与监督（或评�
 |---|---|
 | `scripts/cache_views.py --config C --shard i/n` | 对每个物体按 sampler 选一组 P 个视角（默认单侧最近 8 个），跑 2.2，缓存到 `<cache_root>/<obj>/`，包括各视角的 occ、feat、affine、residual 和这组视角的编号。已存在的跳过，完成后写 `DONE` |
 | `scripts/train.py --config C [--key=value ...]` | 每一步：取一个缓存物体，从 P 个缓存视角里按 sampler 选 n ∈ [2, 8] 个作为输入，融合，解码，渲染到 m 个非输入视角（256²） |
-| `scripts/eval.py --config C --ckpt X` | val 物体上算网络、无网络基线、单视角的 PSNR、SSIM、mask IoU（有深度时加深度误差），输出 json 和 markdown 表 |
+| `scripts/eval.py --config C --ckpt X --out DIR` | val 物体上算网络、无网络基线、单视角的 PSNR、SSIM、mask IoU（有深度时加深度误差），输出 json 和 markdown 表 |
 | `scripts/test.py --ckpt X --input DIR --out DIR` | 任意输入目录（通用格式：`views.json` + 图 + mask）→ 融合 3DGS（.ply） |
 
 训练的细节：
@@ -127,12 +106,7 @@ class ViewSampler(Protocol):             # 划分输入视角与监督（或评�
 - 每次运行把合并后的配置写一份到 `<out>/config.yaml`。
 - 路径用环境变量 `SAM3D_REFERENCE` 和 `DA3_ROOT` 指定，默认指向 `/data/datasets/jinsen/SAM3D2GS/...`。
 
-**提交**：`scripts/submit_train.sh <config> <exp>`
-
-1. 检查工作区干净，并已 push 到 dev。
-2. 拼 tp body：projectId 49，5090DV2，镜像 `vggt-ff:20260804-0934`，`/data` 挂 PVC，命令为 `cd code/mvsam; bash scripts/tp_train.sh ...`。
-3. 提交任务。
-4. 在 remoteGPU 上用 nohup 启动 `watch_monitor.py`。
+使用 `python scripts/tp_submit.py train --config configs/abo_train.yaml --exp <exp>` 提交训练。传入 `--dry-run` 可离线查看任务参数。只有用户确认要正式训练时才提交。仓库、分支和工作目录的设置见 [训练平台](../README.md#训练平台)。训练任务提交成功后，脚本会在 remoteGPU 上启动监控。
 
 ## 4. monitor
 
@@ -148,17 +122,17 @@ class ViewSampler(Protocol):             # 划分输入视角与监督（或评�
 6. **GT**：`gt/<cam>.jpg`，以及输入图；有深度时再加一份 GT 深度点云 `gt/points.splat`。
 7. **发布**：`tree.json` 记录节点、成员、指标和文件。先写到 `/dev/shm`，拷贝过去并做 sha256 校验，最后写 `DONE`。
 
-**`scripts/watch_monitor.py --exp-dir <out> --port P`**（在 remoteGPU 上运行）：
+**`scripts/watch_monitor.py --exp <out> --config M --port P`**（在 remoteGPU 上运行）：
 
 - 每 30 秒扫描一次 `monitor/step_*/`，处理有 `REQUEST` 但没有 `DONE` 的 step。
 - 处理前选空闲显存 ≥ 12 GB 的卡，同时要求容器内存余量 ≥ 8 GB，不满足就等。
 - SAM 3D 只加载一次，常驻。
 - 同进程在 `127.0.0.1:P` 起静态服务：`/` 是网页，`/data/` 是 monitor 目录，`/index.json` 是 step 和物体的清单。
-- 训练任务结束（`<out>/FINISHED`）且没有待处理的请求后退出。
+- 训练任务结束（`<out>/FINISHED`）且请求处理完毕后释放 GPU，默认继续提供网页服务 24 小时。
 
-**`scripts/open_monitor.sh <exp> [port]`**（在 mac 上运行）：
+**`scripts/open_monitor.sh [remote_port] [local_port]`**（在 mac 上运行）：
 
-- 建立 `ssh -L P:127.0.0.1:P remoteGPU` 隧道。
+- 建立 `ssh -L <local_port>:127.0.0.1:<remote_port> remoteGPU` 隧道。
 - 轮询 `index.json`，出现第一个 step 就打开浏览器；之后每出现一个新 step，就发一条 macOS 通知。
 
 **`web/monitor.html`**：
@@ -168,23 +142,15 @@ class ViewSampler(Protocol):             # 划分输入视角与监督（或评�
 - 切换评估相机时，所有缩略图一起切换。
 - 点任意节点，在下方大窗口里交互查看 3DGS（three.js 0.160.0 + @mkkellogg/gaussian-splats-3d 0.4.7，jsdelivr）。GT 槽位可以切换到 GT 深度点云。
 
-## 5. 清理
+## 5. 模块依赖
 
-- **删除**：`scripts/{compare_pointmaps,analyze_stage1_views,run_stage1_views,register_masks,fuse_stage1,report_fusion,depth_da3}.py`、`sam3d2gs/{data_abo,sam3d_ext,views,visual_hull}.py`。有用的逻辑搬进新模块：配准 → `geometry/align.py`，visual hull 和可见性 → `geometry/visibility.py`，DA3 → `depth/da3.py`。
-- **保留**：git 历史；共享盘上的实验结果和 README。
-- **移动**：`init.md` → `docs/background.md`。
+脚本调用训练和推理流程。`pipeline.py` 负责视角处理与配准，`engine.py` 组织渲染和损失计算，`fusion/inloop.py` 在 `fusion/model.py` 提供的结构上执行联合去噪。实验从算法包导入共享实现。
 
-## 6. 实施顺序与验证
+## 6. 验证范围
 
-| # | 任务 | 验证 |
-|---|---|---|
-| 1 | 数据接口 + ABO 适配 + sampler | 本地单元测试（mock 数据）+ remoteGPU 上加载 1 个 ABO 物体，图、mask、K、w2c 与旧代码一致 |
-| 2 | geometry（对齐、可见性、雕刻）、depth/da3、sam3d/runner | remoteGPU：1 个物体 2 个视角的完整前向，配准残差约 2 px，与上一轮结果量级一致 |
-| 3 | fusion（ViewModel、fuse、net）+ render | 单元测试：fuse 一个模型等于它本身；同一模型的两份副本融合后不变。remoteGPU：单视角解码后的渲染与参考 `run()` 的结果一致 |
-| 4 | cache_views + train（含 ckpt、续训、REQUEST） | remoteGPU：缓存 4 个物体，训练 50 步，loss 下降，续训正常 |
-| 5 | eval / test | remoteGPU 上 2 个 val 物体跑通 |
-| 6 | monitor + watch_monitor + web + open_monitor | remoteGPU 上对一个 ckpt 生成完整的树，mac 上通过隧道打开网页，3DGS 能加载 |
-| 7 | tp_train.sh、submit_train.sh、清理旧文件、README | 提交前 push 到 dev；`tp` 只在用户确认要正式训练时提交 |
+- CPU 测试检查数据选择、相机几何、体素映射、去噪更新和平台请求参数。GPU 测试另检查 ICP、注意力和解码顺序。
+- 端到端验收需要真实数据与模型。用一个 ABO 物体的两个视角核对图像、mask、K、w2c 和像素配准误差。对比单视角解码与参考实现的渲染，再检查两份相同输入融合后的结构与特征。
+- 经授权的训练验收可用 4 个缓存物体、50 步训练检查 loss、断点恢复和监控请求。用两个验证物体检查导出文件，并在浏览器核对融合树和 3DGS 加载。
 
 ## 7. 风险
 
@@ -193,7 +159,7 @@ class ViewSampler(Protocol):             # 划分输入视角与监督（或评�
 - **训练与测试不一致**：缓存里的配准用的是整组 P 个视角的 mask，测试时只用输入视角的 mask。
 - **立方体越界**：融合后超出参考立方体的部分会被裁掉。SAM 的规范立方体本身留有余量，影响预计很小。
 
-## 8. 方向 B：在去噪循环里融合（2026-10-09 起）
+## 8. 方向 B：在去噪循环里融合
 
 生成之后再融合（第 2 节）有一个根本限制：同一个物体，SAM 从不同视角会生成不同的东西（B007 的 4 个视角生成了 4 种柜子），逐体素地平均会糊，取最近视角会拼贴。方向 B 把融合挪进 SLat（stage 2）的去噪过程：
 
@@ -204,11 +170,11 @@ class ViewSampler(Protocol):             # 划分输入视角与监督（或评�
   3. 速度搬回参考体素，逐体素加权合成：看得到的体素按可见性加权（第 2.3 节），看不到的体素各视角等权。
   4. 共享潜变量做一次 Euler 更新。
 - 步数、时间表、CFG 都与参考代码一致（25 步，`rescale_t = 3`）。每一步要对每个视角各跑一次生成器（开启 CFG 时两次），所以成本约为单视角的 n 倍。
-- stage 1（结构）暂时沿用第 2.3 节的规则融合，先只验证 stage 2。
+- stage 1（结构）使用第 2.3 节的规则融合，第 13 节另有共享结构实验。
 
 验证：4 个物体，每个物体单侧 4 视角，比较最好的单视角、生成后融合（第 2 节，不加网络）、循环内融合（可见性加权或等权）在评估视角上的 PSNR、白色比例，以及看渲染图里是不是同一个物体。
 
-## 9. 配准朝向（2026-10-10，实验中）
+## 9. 配准朝向
 
 问题：只靠 mask 配准时，对称物体的朝向（上下翻转、绕竖直轴转 90°/180°）分辨不出来，mask 残差只差零点几个像素；融合结果对朝向又很敏感。
 
@@ -228,9 +194,8 @@ class ViewSampler(Protocol):             # 划分输入视角与监督（或评�
 结论：
 - mask 残差选不出对称物体的朝向，在噪声里做多数投票没有意义。
 - 真正能区分朝向的是外观：B000 原来倒置的视角翻正后，渲染回输入图的 PSNR 高了 4 dB；B007 的素面柜子正反两种朝向都差不多。
-- 下一步：用外观选朝向。在 mask 残差相差 0.5 px 以内的几个候选朝向里，用该视角自己的 SLat 解码出高斯，渲染到各输入视角，选 PSNR 最高的那个；视角之间的共识也改用外观来判断。
 
-## 10. 用 3D 深度配准可见体素（2026-10-10，实验中）
+## 10. 用 3D 深度配准可见体素
 
 依据：在 160 个视角上测得，各视角自己看得到的那部分体素几何很准。用最佳相似变换对齐 GT 后，中位误差 0.42 个体素（约 1% 半径）；而现有的 mask 配准放置后，中位误差是 1.0 个体素。
 
@@ -247,7 +212,7 @@ A 组（20 个 val 物体，每个 8 个视角）：
 - 被剔除的 25 个视角，原本的误差中位数是 1.07，并不比其他视角差，说明剔除规则主要被 DA3 的噪声左右。
 - 改用共识朝向的视角多达 59/160。
 
-B 组（4 个物体，各 4 视角），PSNR 从旧到新，括号内为生成后融合 / 循环内融合：
+B 组（4 个物体，各 4 视角），PSNR 从 mask 配准到深度配准，括号内为生成后融合 / 循环内融合：
 - B000：15.41/17.35 → 16.88/18.65
 - B002：15.94/16.60 → 14.96/15.43
 - B007：15.84/17.20 → 14.56/16.57
@@ -257,12 +222,12 @@ B 组（4 个物体，各 4 视角），PSNR 从旧到新，括号内为生成�
 1. 只拟合可见的那一面，尺度和沿视线方向的平移约束很弱。可见面贴得更准了，整个物体的大小和位置却会漂移。mask 配准用的是所有输入视角的轮廓，反而能约束整体范围。
 2. 把一个视角改成共识朝向，会破坏"该视角的图像"和"它自己的规范立方体"之间的对应关系。循环内融合里，这个视角的生成器会对着转过的结构预测速度，结果就变差了。SAM 自己预测的位姿是和它的图像一致的。
 
-下一步候选：
+可选的配准策略：
 - 离散朝向用 3D 深度来选，但只有当证据足够强、明显优于 SAM 自己的位姿时才切换。
 - 连续部分的微调把多视角 mask 轮廓和深度放在一起联合优化。
 - 一致性检查只用来剔除视角，不再把视角强行改成共识朝向。
 
-## 11. 按外观选朝向（2026-10-10，实验中）
+## 11. 按外观选朝向
 
 `geometry/appearance_orient.py`，`orient="appearance"`。
 
@@ -280,11 +245,10 @@ B 组（4 个物体，各 4 视角），PSNR 从旧到新，括号内为生成�
 结论：
 - 上下倒置可以靠外观识别，而且 SAM 自己的朝向本来就是对的。
 - 绕竖轴的偏航，靠外观也分不出来，不应该切换。
-- 下一步对照：所有视角都用 SAM 自己的朝向（rot = 0），只用 mask 做连续微调；扩大到 20 个 val 物体。
 
-## 12. SAM 自身朝向对照与接手状态（实验 2026-10-10，核查 2026-10-12）
+## 12. SAM 自身朝向对照
 
-20/20 个 val 物体已完成，后台命令正常退出；Claude 在收到完成通知后因组织被禁用的 API 错误中断，未完成总结。原始脚本和结果位于 remoteGPU `/dev/shm/{diag_own2.py,own.json,own.log}`。
+[逐物体指标](../experiments/own_orientation_20261010/own.json) · [原始位姿、坐标匹配与复现方法](../experiments/own_orientation_20261010/orientation.md)
 
 实验口径：取已有缓存的前 20 个 val 物体，每个选择单侧最近 6 个输入视角；从其余 26 个视角中每隔 3 个取一个，共 9 个评估视角，渲染分辨率 256。DA3 使用原缓存的完整视角池重新计算，stage 1 使用 seed=42 恢复原始位姿，120/120 个输入视角的体素坐标与缓存完全一致，复用缓存 SLat。三种朝向均重新配准。
 
@@ -298,13 +262,13 @@ B 组（4 个物体，各 4 视角），PSNR 从旧到新，括号内为生成�
 
 结论：own 的平均循环内 PSNR 比 none 高 0.16 dB，但仍比最佳单视角低 1.92 dB；朝向处理尚未解决多视角融合退化。第 11 节“自身朝向本来就是对的”仅来自小样本，扩大实验后不成立。外观方法降低倒置数量，但没有带来平均融合收益。
 
-代码状态：`pipeline.py` 尚有未提交改动，新增 `orient="own"` 及 `ViewResult.base` 的保存/加载；`forward_views` 默认仍为 `none`。旧缓存没有 base，从已配准 affine 去掉离散旋转无法还原 SAM 原始位姿；当前 reorient 回退路径还会把该近似值作为 base 返回，后续需明确区分来源，避免误作真实原始位姿。
+0.16 dB 的均值提升不足以支持切换默认策略，`own` 作为对照，`forward_views` 默认使用 `orient="none"`。分析退化物体时分别检查占用融合、位姿误差和跨规范坐标系的 SLat 或速度融合。使用 `orient="own"` 时应检查缓存是否有 `ViewResult.base`。缺少该值时，`reorient` 从配准矩阵中移除离散旋转，得到的近似值仍包含连续旋转，不能据此恢复 SAM 的原始位姿。
 
-下一步：先完善原始位姿缓存来源及兼容性验证、固化可复现实验入口；随后检查融合退化最大的物体，分别定位占用融合、位姿误差和跨规范坐标的 SLat/速度融合问题。own 可作为下一轮实验对照，暂不依据本轮小幅均值提升更改默认策略。
+## 13. 去噪过程中怎么融合
 
-## 13. 去噪过程中怎么融合（2026-10-13）
+代码与复现：`experiments/inloop_variants_20261013/`（`run.py` 比较 SLat 权重策略、`run2.py` + `joint_s1.py` 比较独立与联合结构去噪、`summarize*.py` 汇总、`launch.sh` 在 remoteGPU 上带重试启动）。结果在共享盘 `runs/inloop_variants_20261013/`、`runs/inloop_s1joint_20261013/`（`rows/*.json` 逐物体指标，`sheets/*.jpg` 对比图）。
 
-代码与复现：`experiments/inloop_variants_20261013/`（`run.py` 第一轮、`run2.py` + `joint_s1.py` 第二轮、`summarize*.py` 汇总、`launch.sh` 在 remoteGPU 上带重试启动）。结果在共享盘 `runs/inloop_variants_20261013/`、`runs/inloop_s1joint_20261013/`（`rows/*.json` 逐物体指标，`sheets/*.jpg` 对比图）。
+启动前把选定版本的 `MVSAM/` 内容部署到共享盘 `SAM3D2GS/code_inloop/`，将 `launch.sh` 复制到 `/dev/shm` 后执行，避免 Bash 运行中依赖共享盘。相同标签的分片复用同一份代码，切换版本时使用新标签和新输出目录。
 
 口径同第 12 节：20 个 val 物体，单侧最近 6 个输入视角，9 个评估视角，256²，朝向 `own`。"参考单视角"指配准残差最小的那个视角单独生成的结果，是可以直接部署的单视角方案；"最佳单视角"是按评估视角事后挑出来的，只作上限参考。
 
@@ -355,7 +319,7 @@ B 组（4 个物体，各 4 视角），PSNR 从旧到新，括号内为生成�
 - 成本：联合 stage 1 和逐视角 stage 1 相当（N 个视角每步各一次前向）；stage 2 concat 每步一次前向。
 - 参考视角自己的结构 + concat，与参考单视角基本相同。多视角在 stage 2 的作用很小，收益主要来自结构。
 
-### 13.3 下一步
+### 13.3 评估限制与候选策略
 
 1. 评估噪声太大：同一配置换种子就差约 0.2 dB（逐物体约 0.5 dB）。下一轮每个配置跑 2–3 个种子，或者扩大到更多物体，再判断 0.3 dB 级别的差别。
 2. 联合 stage 1 的改进：
@@ -364,9 +328,9 @@ B 组（4 个物体，各 4 视角），PSNR 从旧到新，括号内为生成�
    - 拼接条件 token，但 stage 1 的条件里含相机系 pointmap，拼接前需要先统一坐标系。
 3. 把"联合 stage 1 + concat"并入 `pipeline.py` / `fusion/inloop.py`，作为可选模式（默认不变），给 monitor 和 eval 用。
 
-## 14. "n 组 token 融合成一组"的上限（2026-10-13，第一步）
+## 14. "n 组 token 融合成一组"的上限
 
-设想（13.3 之后的讨论）：在 stage 2 的条件 token 前面加一个网络，把 n 个视角的 token 融合成一组（与单视角同形状），生成器和下游都不变。训练之前，先看这条路的上限。
+假设：在 stage 2 的条件 token 前面加一个网络，把 n 个视角的 token 融合成一组（与单视角同形状），生成器和下游都不变。训练之前，先看这条路的上限。
 
 代码：`sam3d2gs/sam3d/encoder.py`（SAM 3D 自带 `slat_encoder.ckpt` 的模型类，参考代码里只有解码器；按 TRELLIS 的做法，把每个体素投到各视角，取 DINOv2 patch 特征的平均，再编码成 SLat）、`experiments/token_bound_20261013/`（`bound.py`、`tp_job.sh`、`summarize.py`）。训练平台任务 12133（5090DV2 × 2），结果在共享盘 `runs/token_bound_20261013_v4/`。
 
@@ -393,6 +357,6 @@ B 组（4 个物体，各 4 视角），PSNR 从旧到新，括号内为生成�
 - 平台删除失败的 pod 时会连同日志一起删掉，所以 `tp_job.sh` 每分钟把日志和内存快照复制到 `<out>/logs/`。
 - 5090DV2 双卡的内存申请上限是 104 GiB，超过会触发警告，任务不入队。团队 GPU 配额共 4 卡，经常被别的任务占满，需要排队。
 
-### 14.1 下一步
+### 14.1 像素空间监督假设
 
 把训练信号换成像素空间的 loss：在随机一个 t 上用 `x̂₀ = x_t + (1 − t)·v` 估计干净的 SLat，经冻结的解码器渲染到 32 个视角，与 GT 图比较。每步只有一次生成器前向加一次解码，和最终 PSNR 直接对应。先用它重做 token 直接优化（确认能收敛、上限多少），再训练融合网络。
