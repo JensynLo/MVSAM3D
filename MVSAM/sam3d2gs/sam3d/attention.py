@@ -28,7 +28,7 @@ def padded_sdpa(q, k, v, q_seqlen, kv_seqlen, max_batch_elems=2 ** 28):
     Q, qvalid = _pad(q, q_seqlen)
     K, kvalid = _pad(k, kv_seqlen)
     V, _ = _pad(v, kv_seqlen)
-    B, Lq, H, C = Q.shape
+    B, Lq, H, _C = Q.shape
     Lk = K.shape[1]
     step = max(1, max_batch_elems // max(1, H * Lq * Lk))  # bound the per-call attention size
     outs = []
@@ -43,8 +43,11 @@ def padded_sdpa(q, k, v, q_seqlen, kv_seqlen, max_batch_elems=2 ** 28):
 
 
 def patch_reference():
-    from sam3d_objects.model.backbone.tdfy_dit.modules.sparse.attention import (full_attn, serialized_attn,
-                                                                                windowed_attn)
+    from sam3d_objects.model.backbone.tdfy_dit.modules.sparse.attention import (
+        full_attn,
+        serialized_attn,
+        windowed_attn,
+    )
     for mod in (full_attn, serialized_attn, windowed_attn):
         if hasattr(mod, "masked_sdpa"):
             mod.masked_sdpa = padded_sdpa

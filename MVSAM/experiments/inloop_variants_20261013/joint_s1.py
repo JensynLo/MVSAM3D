@@ -10,9 +10,10 @@ as choosing among 24 cube rotations, experiments/own_orientation_20261010).
 Returns per-view stage-1 dicts in runner.stage1's format, all with the same coords.
 """
 
+import itertools
+
 import numpy as np
 import torch
-
 from sam3d_objects.pipeline import pose as pose_utils
 from sam3d_objects.pipeline.sparse_structure import downsample_sparse_structure
 
@@ -37,7 +38,7 @@ def stage1_joint(runner, rgbas, pointmaps, seed=42, shape_weights=None) -> list:
         for x in xs[1:]:
             x["shape"] = xs[0]["shape"]  # one shared shape latent (same tensor object)
         t_seq, d = gen._prepare_t_and_d()
-        for t0, t1 in zip(t_seq[:-1], t_seq[1:]):
+        for t0, t1 in itertools.pairwise(t_seq):
             dt = float(t1 - t0)
             vs = []
             for x, cond in zip(xs, conds):

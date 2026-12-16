@@ -17,14 +17,13 @@ from ..utils import release_host_memory
 
 paths.add_sam3d_reference()
 
-from sam3d_objects.model.backbone.tdfy_dit.modules import sparse as sp  # noqa: E402
-from sam3d_objects.pipeline import pose as pose_utils  # noqa: E402
-from sam3d_objects.pipeline.inference import _MOGE_TO_P3D, Sam3DPipeline  # noqa: E402
-from sam3d_objects.pipeline.sparse_structure import downsample_sparse_structure  # noqa: E402
+from sam3d_objects import paths as _ref_paths
+from sam3d_objects.model.backbone.tdfy_dit.modules import sparse as sp
+from sam3d_objects.pipeline import pose as pose_utils
+from sam3d_objects.pipeline.inference import _MOGE_TO_P3D, Sam3DPipeline
+from sam3d_objects.pipeline.sparse_structure import downsample_sparse_structure
 
-from sam3d_objects import paths as _ref_paths  # noqa: E402
-
-from .attention import patch_reference  # noqa: E402
+from .attention import patch_reference
 
 patch_reference()  # windowed attention without the dense all-token mask (see attention.py)
 

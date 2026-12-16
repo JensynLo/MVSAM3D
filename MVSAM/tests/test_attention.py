@@ -13,9 +13,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sam3d2gs import paths
 
 paths.add_sam3d_reference()
-from sam3d_objects.model.backbone.tdfy_dit.modules.sparse.attention.masked_sdpa import masked_sdpa  # noqa: E402
+from sam3d_objects.model.backbone.tdfy_dit.modules.sparse.attention.masked_sdpa import (
+    masked_sdpa,
+)
 
-from sam3d2gs.sam3d.attention import padded_sdpa  # noqa: E402
+from sam3d2gs.sam3d.attention import padded_sdpa
 
 
 def test_matches_reference():

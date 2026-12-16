@@ -105,7 +105,7 @@ class MaskSet:
         rng = np.random.default_rng(seed)
         Ks, w2cs, dts, pix = [], [], [], []
         for v in views:
-            H, W = v.mask.shape
+            _H, W = v.mask.shape
             f = MASK_RES / W
             m = cv2.resize(v.mask.astype(np.uint8), (MASK_RES, MASK_RES), interpolation=cv2.INTER_AREA) > 0
             dts.append(cv2.distanceTransform((~m).astype(np.uint8), cv2.DIST_L2, 5))

@@ -22,7 +22,14 @@ otherwise it is dropped. All 24 candidates are kept, so switching needs no new r
 import numpy as np
 import torch
 
-from .align import RES, apply, cube_rotations, rotation_angle, similarity_parts, voxel_centers
+from .align import (
+    RES,
+    apply,
+    cube_rotations,
+    rotation_angle,
+    similarity_parts,
+    voxel_centers,
+)
 from .camera import project
 from .visibility import front_depth
 

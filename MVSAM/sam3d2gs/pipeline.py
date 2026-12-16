@@ -11,7 +11,13 @@ import numpy as np
 from loguru import logger
 
 from .depth.da3 import backproject
-from .geometry.align import MaskSet, cube_rotations, orient_views, pose_to_affine, register
+from .geometry.align import (
+    MaskSet,
+    cube_rotations,
+    orient_views,
+    pose_to_affine,
+    register,
+)
 from .geometry.camera import Cam, world_up
 
 
@@ -89,7 +95,7 @@ def forward_views(runner, da3, views, vids, register_views=None, seed=42, orient
 
 def reorient(results, views, register_views=None, orient="consensus", depths=None, runner=None) -> list:
     """Redo the registration of cached results with an orientation mode, without rerunning SAM 3D. The
-    starting pose is SAM 3D's own pose (`base`) when stored; older caches only have the registered
+    starting pose is SAM 3D's own pose (`base`) when stored; caches without base only store the registered
     affine, and A Q^-1 still contains the earlier registration's continuous rotation, which can be large,
     so it is not SAM's own orientation. orient="depth" needs the views' depth maps (DA3Depth()(views))."""
     rots = cube_rotations()

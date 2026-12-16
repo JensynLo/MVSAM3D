@@ -11,18 +11,20 @@ The result is de-normalised (the decoder's input space), like Sam3DRunner.stage2
 
 import numpy as np
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
 from omegaconf import OmegaConf
+from torch import nn
 
 from .. import paths
 from ..geometry.align import RES
 
 paths.add_sam3d_reference()
 
-from sam3d_objects.model.backbone.dit.embedder.dino import Dino  # noqa: E402
-from sam3d_objects.model.backbone.tdfy_dit.models.structured_latent_vae.base import SparseTransformerBase  # noqa: E402
-from sam3d_objects.model.backbone.tdfy_dit.modules import sparse as sp  # noqa: E402
+from sam3d_objects.model.backbone.dit.embedder.dino import Dino
+from sam3d_objects.model.backbone.tdfy_dit.models.structured_latent_vae.base import (
+    SparseTransformerBase,
+)
+from sam3d_objects.model.backbone.tdfy_dit.modules import sparse as sp
 
 
 class SLatEncoder(SparseTransformerBase):
@@ -74,7 +76,7 @@ def patch_features(dino: Dino, image: np.ndarray, mask: np.ndarray, layernorm: b
         tok = bb.forward_features(x)["x_prenorm"][:, bb.num_register_tokens + 1:].float()
     if layernorm:
         tok = F.layer_norm(tok, tok.shape[-1:])
-    n = int(round(tok.shape[1] ** 0.5))
+    n = round(tok.shape[1] ** 0.5)
     return tok.permute(0, 2, 1).reshape(1, -1, n, n)
 
 

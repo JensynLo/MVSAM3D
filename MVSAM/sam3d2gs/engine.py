@@ -12,9 +12,9 @@ import torch.nn.functional as F
 
 from .config import DEFAULTS
 from .fusion.model import fuse
+from .fusion.net import CompletionNet
 from .geometry.camera import Cam
 from .geometry.visibility import carve
-from .fusion.net import CompletionNet
 from .metrics import ssim, targets
 from .render import decode_model, render
 

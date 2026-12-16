@@ -23,7 +23,14 @@ from sam3d2gs.config import load_config
 from sam3d2gs.data import get_source
 from sam3d2gs.data.cache import cached_objects, pool_path
 from sam3d2gs.data.samplers import nearest_views, view_directions
-from sam3d2gs.engine import fuse_kwargs, gt_tensors, load_net, models_of, render_views, write_json
+from sam3d2gs.engine import (
+    fuse_kwargs,
+    gt_tensors,
+    load_net,
+    models_of,
+    render_views,
+    write_json,
+)
 from sam3d2gs.fusion.model import fuse
 from sam3d2gs.metrics import depth_absrel, image_metrics
 from sam3d2gs.pipeline import load_results

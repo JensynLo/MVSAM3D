@@ -35,8 +35,18 @@ from torch.utils.tensorboard import SummaryWriter
 from sam3d2gs.config import load_config, save_config
 from sam3d2gs.data import get_source
 from sam3d2gs.data.cache import CachedSamples, cached_objects
-from sam3d2gs.engine import (build_net, fuse_models, gt_tensors, keep_loss, loss_fn, models_of, param_groups,
-                             render_views, save_atomic, write_json)
+from sam3d2gs.engine import (
+    build_net,
+    fuse_models,
+    gt_tensors,
+    keep_loss,
+    loss_fn,
+    models_of,
+    param_groups,
+    render_views,
+    save_atomic,
+    write_json,
+)
 from sam3d2gs.sam3d.runner import Sam3DRunner
 
 MAX_ACTIVE = 60000  # skip fused samples larger than this (decoder memory)

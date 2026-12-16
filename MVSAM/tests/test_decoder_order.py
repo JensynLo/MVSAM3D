@@ -12,7 +12,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sam3d2gs.sam3d.runner import Sam3DRunner  # noqa: E402
+from sam3d2gs.sam3d.runner import Sam3DRunner
 
 
 def test_order():

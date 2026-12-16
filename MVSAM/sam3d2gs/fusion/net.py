@@ -10,7 +10,7 @@ the 0.5 threshold that deletions can be learnt quickly).
 """
 
 import torch
-import torch.nn as nn
+from torch import nn
 
 from ..geometry.align import RES
 

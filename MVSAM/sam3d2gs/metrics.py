@@ -56,6 +56,7 @@ def image_metrics(rgb, alpha, gt_rgb, gt_mask) -> dict:
 def depth_absrel(g, view, res=None) -> float:
     """Median |d - d_gt| / d_gt of the rendered expected depth on the GT foreground (needs view.depth)."""
     from gsplat import rasterization
+
     from .geometry.camera import corner_K
     d_gt = view.depth
     H = d_gt.shape[0]
