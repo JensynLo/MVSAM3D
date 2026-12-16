@@ -3,10 +3,11 @@ Plain functions: run with `python tests/test_core.py` (the sam3d env has no pyte
 """
 
 import sys
+import tempfile
 from pathlib import Path
+from unittest import SkipTest
 
 import numpy as np
-import tempfile
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -14,7 +15,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sam3d2gs.config import load_config
 from sam3d2gs.data.samplers import FixedSampler, NearestSampler, view_directions
 from sam3d2gs.fusion.model import ViewModel, fuse, resample
-from sam3d2gs.geometry.align import pose_to_affine, quat_to_matrix, similarity_parts, voxel_centers
+from sam3d2gs.geometry.align import (
+    pose_to_affine,
+    quat_to_matrix,
+    similarity_parts,
+    voxel_centers,
+)
 from sam3d2gs.geometry.camera import Cam, world_up
 
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
@@ -76,7 +82,7 @@ def test_pose_affine_matches_reference_convention():
     p = rng.normal(size=(5, 3))
     expected = ((p * s) @ quat_to_matrix(q) + t) * np.array([-1, -1, 1])  # row-vector pose, P3D -> OpenCV
     assert np.allclose(p @ A[:3, :3].T + A[:3, 3], expected)
-    s2, R2, t2 = similarity_parts(A)
+    s2, R2, _t2 = similarity_parts(A)
     assert np.isclose(s2, s) and np.allclose(R2 @ R2.T, np.eye(3))
 
 
@@ -118,20 +124,37 @@ def test_resample_identity_and_fuse_of_copies():
 
 def test_trimmed_sim_icp_recovers_similarity():
     if not torch.cuda.is_available():
-        return
-    from sam3d2gs.geometry.depth_register import trimmed_sim_icp
+        raise SkipTest("ICP requires CUDA")
     from sam3d2gs.geometry.align import axis_angle_to_matrix
+    from sam3d2gs.geometry.depth_register import trimmed_sim_icp
     g = torch.Generator().manual_seed(0)
     P = torch.randn(3000, 3, generator=g).cuda() * torch.tensor([1.0, 0.6, 0.3]).cuda()
     R = axis_angle_to_matrix(torch.tensor([[0.10, -0.05, 0.08]]))[0].float().cuda()
     s, t = 1.07, torch.tensor([0.05, -0.02, 0.03]).cuda()
     X = ((P - t) @ R) / s + 0.002 * torch.randn(3000, 3, generator=g).cuda()  # P = s R X + t (+ noise)
-    s2, R2, t2, res = trimmed_sim_icp(X[:2000], P, iters=40)
+    s2, R2, _t2, res = trimmed_sim_icp(X[:2000], P, iters=40)
     assert abs(float(s2) - s) < 0.01 and torch.allclose(R2, R, atol=0.01) and res < 0.02, (float(s2), res)
+
+
+def test_carry_clamps_and_tracks_first_collision():
+    from sam3d2gs.fusion.inloop import _carry
+
+    coords = torch.tensor([[63, 0, 1], [62, 0, 1], [0, 2, 3]])
+    affine = np.eye(4)
+    affine[0, 3] = 1 / 64
+    mapped, inverse, first, inside = _carry(coords, affine, np.eye(4))
+    assert mapped.tolist() == [[1, 2, 3], [63, 0, 1]]
+    assert inverse.tolist() == [1, 1, 0]
+    assert first.tolist() == [2, 0]
+    assert inside.tolist() == [False, True, True]
 
 
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
-            fn()
-            print("ok", name)
+            try:
+                fn()
+            except SkipTest as reason:
+                print("skip", name, reason)
+            else:
+                print("ok", name)
