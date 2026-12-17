@@ -48,7 +48,7 @@ def checkout():
     ):
         sys.exit("For another repository, set both MVSAM_TP_BRANCH and MVSAM_TP_WORKDIR")
     branch = os.environ.get("MVSAM_TP_BRANCH", DEFAULT_BRANCH)
-    workdir = os.environ.get("MVSAM_TP_WORKDIR", "code/MVSAM3D/MVSAM")
+    workdir = os.environ.get("MVSAM_TP_WORKDIR", "code/MVSAM3D")
     url = urlsplit(source)
     if (url.scheme != "https" or not url.hostname or url.username is not None
             or url.query or url.fragment or not url.path.strip("/")):

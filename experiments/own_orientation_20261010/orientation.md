@@ -29,7 +29,7 @@ raw SAM pose over 120 views: up 95 down 14 sideways 11
 | B075X5HB25 | [1.0, 1.0, 1.0, 0.99, 0.98, 1.0] | 6/6 |
 | B075YL2S65 | [-0.98, -0.99, -0.99, 1.0, -0.96, -0.99] | 6/6 |
 
-在配好 SAM 3D、DA3 和 ABO 缓存的 GPU 环境中，从 `MVSAM/` 执行以下命令。脚本从验证集中选取前 20 个有缓存的物体，打印坐标匹配数和朝向统计。输出路径默认为 `/dev/shm/own.json`，可用环境变量指定新文件。缓存内容和对象顺序会影响样本选择。
+在配好 SAM 3D、DA3 和 ABO 缓存的 GPU 环境中，从仓库根目录执行以下命令。脚本从验证集中选取前 20 个有缓存的物体，打印坐标匹配数和朝向统计。输出路径默认为 `/dev/shm/own.json`，可用环境变量指定新文件。缓存内容和对象顺序会影响样本选择。
 
 ```bash
 MVSAM_ORIENTATION_OUT="$PWD/metrics.json" python experiments/own_orientation_20261010/diag_own2.py

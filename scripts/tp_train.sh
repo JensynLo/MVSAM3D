@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Training-platform job entry (the platform clones the repo to code/MVSAM3D/MVSAM):
-#   cd code/MVSAM3D/MVSAM; bash scripts/tp_train.sh <config> <run dir> [--a.b=value ...]
+# Training-platform job entry (the platform clones the repo to code/MVSAM3D):
+#   cd code/MVSAM3D; bash scripts/tp_train.sh <config> <run dir> [--a.b=value ...]
 # Uses every visible GPU (torchrun when > 1). Restarts after a crash and resumes from <run dir>/last.pt,
 # until <run dir>/FINISHED exists. /data in jobs has no append writes: train.py logs locally and copies.
 set -uo pipefail

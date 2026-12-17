@@ -106,7 +106,7 @@
 - 每次运行把合并后的配置写一份到 `<out>/config.yaml`。
 - 路径用环境变量 `SAM3D_REFERENCE` 和 `DA3_ROOT` 指定，默认指向 `/data/datasets/jinsen/SAM3D2GS/...`。
 
-使用 `python scripts/tp_submit.py train --config configs/abo_train.yaml --exp <exp>` 提交训练。传入 `--dry-run` 可离线查看任务参数。只有用户确认要正式训练时才提交。仓库、分支和工作目录的设置见 [训练平台](../README.md#训练平台)。训练任务提交成功后，脚本会在 remoteGPU 上启动监控。
+使用 `python scripts/tp_submit.py train --config configs/abo_train.yaml --exp <exp>` 提交训练。传入 `--dry-run` 可离线查看任务参数。只有用户确认要正式训练时才提交。仓库、分支和工作目录的设置见 [训练平台](usage.md#训练平台)。训练任务提交成功后，脚本会在 remoteGPU 上启动监控。
 
 ## 4. monitor
 
@@ -268,7 +268,7 @@ B 组（4 个物体，各 4 视角），PSNR 从 mask 配准到深度配准，�
 
 代码与复现：`experiments/inloop_variants_20261013/`（`run.py` 比较 SLat 权重策略、`run2.py` + `joint_s1.py` 比较独立与联合结构去噪、`summarize*.py` 汇总、`launch.sh` 在 remoteGPU 上带重试启动）。结果在共享盘 `runs/inloop_variants_20261013/`、`runs/inloop_s1joint_20261013/`（`rows/*.json` 逐物体指标，`sheets/*.jpg` 对比图）。
 
-启动前把选定版本的 `MVSAM/` 内容部署到共享盘 `SAM3D2GS/code_inloop/`，将 `launch.sh` 复制到 `/dev/shm` 后执行，避免 Bash 运行中依赖共享盘。相同标签的分片复用同一份代码，切换版本时使用新标签和新输出目录。
+启动前把选定版本的仓库根目录内容部署到共享盘 `SAM3D2GS/code_inloop/`，将 `launch.sh` 复制到 `/dev/shm` 后执行，避免 Bash 运行中依赖共享盘。相同标签的分片复用同一份代码，切换版本时使用新标签和新输出目录。
 
 口径同第 12 节：20 个 val 物体，单侧最近 6 个输入视角，9 个评估视角，256²，朝向 `own`。"参考单视角"指配准残差最小的那个视角单独生成的结果，是可以直接部署的单视角方案；"最佳单视角"是按评估视角事后挑出来的，只作上限参考。
 

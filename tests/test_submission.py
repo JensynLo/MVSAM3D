@@ -64,7 +64,7 @@ class TestSubmission(unittest.TestCase):
         for job in (payload("train", "--exp", "example"), payload("cache", "--shards", "1")):
             self.assertEqual(job["gitSource"], "https://github.com/JensynLo/MVSAM3D.git")
             self.assertEqual(job["gitbranch"], "github/mvsam")
-            self.assertTrue(job["cmd"].startswith("cd code/MVSAM3D/MVSAM && bash "))
+            self.assertTrue(job["cmd"].startswith("cd code/MVSAM3D && bash "))
 
     def test_external_source_requires_its_own_checkout(self):
         from scripts import tp_submit
@@ -97,7 +97,7 @@ class TestSubmission(unittest.TestCase):
         job = payload("cache", "--shards", "1")
         assert job["gitSource"] == "https://github.com/JensynLo/MVSAM3D.git"
         assert job["gitbranch"] == "main"
-        assert job["cmd"].startswith("cd code/MVSAM3D/MVSAM && bash ")
+        assert job["cmd"].startswith("cd code/MVSAM3D && bash ")
 
     def test_submission_files_are_private_and_cleaned(self):
         from scripts import tp_submit

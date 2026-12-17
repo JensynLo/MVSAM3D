@@ -1,4 +1,4 @@
-# MVSAM
+# MVSAM 运行指南
 
 多视角 SAM 3D 融合：把带 GT 位姿的 n 张图（常为单侧拍摄）生成一个完整物体的 3DGS。设计见 `docs/plan.md`，研究背景与文献指标见 `docs/background.md`。
 
@@ -11,7 +11,7 @@
 
 ## 运行环境
 
-从仓库根目录执行 `cd MVSAM`。所有命令均在该目录运行。源码和测试随仓库分发，无需设置全局 `PYTHONPATH`。参考模型、权重、训练数据和 GPU 运行环境需要单独提供。
+所有命令均从仓库根目录运行。源码和测试随仓库分发，无需设置全局 `PYTHONPATH`。参考模型、权重、训练数据和 GPU 运行环境需要单独提供。
 
 使用 Python 3.11。在独立环境中运行 `python -m pip install -r requirements-test.txt` 可安装 CPU 测试与检查工具。已有模型环境可直接运行下面的测试文件，无需 pytest。ICP 在没有 CUDA 时报告跳过。
 
@@ -23,7 +23,7 @@ ruff check .
 ty check .
 ```
 
-[requirements.txt](requirements.txt) 列出项目直接使用的运行包。完整验证还需要与 CUDA 匹配的 SAM 3D 环境、带 `paths.py` 和 `pipeline/inference.py` 的参考实现、模型权重。可执行 `python tests/test_attention.py` 和 `python tests/test_decoder_order.py`，或安装 pytest 后执行 `python -m pytest -q`。
+[requirements.txt](../requirements.txt) 列出项目直接使用的运行包。完整验证还需要与 CUDA 匹配的 SAM 3D 环境、带 `paths.py` 和 `pipeline/inference.py` 的参考实现、模型权重。可执行 `python tests/test_attention.py` 和 `python tests/test_decoder_order.py`，或安装 pytest 后执行 `python -m pytest -q`。
 
 ## 训练平台
 
@@ -33,7 +33,7 @@ ty check .
 |---|---|---|
 | `MVSAM_TP_SOURCE` | `https://github.com/JensynLo/MVSAM3D.git` | 平台可读取的 HTTPS 仓库地址，凭据由平台管理 |
 | `MVSAM_TP_BRANCH` | `github/mvsam` | GitHub 独立训练分支 |
-| `MVSAM_TP_WORKDIR` | `code/MVSAM3D/MVSAM` | 平台工作区内包含 `scripts/` 的相对路径 |
+| `MVSAM_TP_WORKDIR` | `code/MVSAM3D` | 平台工作区内包含 `scripts/` 的相对路径 |
 
 默认从 GitHub 的 `github/mvsam` 分支加载代码。分支不存在时，正式提交会停止，不会回退到 `main` 或 GitLab。
 

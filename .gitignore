@@ -1,2 +1,10 @@
 .env
 .env.*
+.DS_Store
+__pycache__/
+*.pyc
+# External model code, dependencies and outputs
+SAM-3D-Objects/
+runs/
+third_party/
+*.log

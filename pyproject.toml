@@ -1,11 +1,11 @@
 [tool.ruff]
 target-version = "py311"
 line-length = 88
-src = ["MVSAM"]
+src = ["."]
 
 [tool.ty.environment]
 python-version = "3.11"
-root = ["MVSAM"]
+root = ["."]
 
 [tool.pytest.ini_options]
-testpaths = ["MVSAM/tests"]
+testpaths = ["tests"]

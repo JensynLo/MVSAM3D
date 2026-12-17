@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Training-platform job entry (the platform clones the repo to code/MVSAM3D/MVSAM):
-#   cd code/MVSAM3D/MVSAM; bash experiments/token_bound_20261013/tp_job.sh <out dir> [bound.py args ...]
+# Training-platform job entry (the platform clones the repo to code/MVSAM3D):
+#   cd code/MVSAM3D; bash experiments/token_bound_20261013/tp_job.sh <out dir> [bound.py args ...]
 # One shard per visible GPU. The shared /data (Alluxio) drops out now and then, so the reference code
 # is copied to local disk first (each copy retried), and every shard restarts after a failure:
 # bound.py is resumable (finished objects are skipped) and retries its own /data reads and writes.
