@@ -23,14 +23,14 @@ SAM 3D 为每个视角生成稀疏体素结构和 SLat 特征。项目利用 DA3
 python3.11 -m venv "$HOME/.venvs/mvsam-test"
 source "$HOME/.venvs/mvsam-test/bin/activate"
 python -m pip install -r requirements-test.txt
-python -m pytest -q tests/test_core.py tests/test_abo.py tests/test_inloop.py tests/test_submission.py
+python -m pytest -q tests/test_core.py tests/test_abo.py tests/test_inloop.py tests/test_submission.py tests/test_calibrated_inputs.py
 ```
 
 ## 用自己的图像推理
 
 在配好 CUDA、SAM 3D Objects 和 Depth Anything 3 的模型环境中运行。参考实现和权重需另行准备，路径可通过 `SAM3D_REFERENCE`、`SAM3D_CKPTS`、`DA3_ROOT`、`DA3_PYLIB` 和 `DA3_WEIGHTS` 设置。详见[路径配置](sam3d2gs/paths.py)和[运行依赖](requirements.txt)。
 
-准备至少两个视角。在输入目录 `my_object/` 中放置图像、掩码和 `views.json`。下面的矩阵仅用于展示格式，请替换成每张图像对应的标定值。
+准备至少两个视角。在输入目录 `my_object/` 中放置图像、掩码和 `views.json`。每个视角的图像和掩码必须是尺寸相同的正方形。下例以 640×640 图像为例，矩阵仅用于展示格式，请替换成每张图像对应的标定值。
 
 ```json
 {
@@ -38,13 +38,13 @@ python -m pytest -q tests/test_core.py tests/test_abo.py tests/test_inloop.py te
     {
       "image": "left.png",
       "mask": "left_mask.png",
-      "K": [[800, 0, 319.5], [0, 800, 239.5], [0, 0, 1]],
+      "K": [[800, 0, 319.5], [0, 800, 319.5], [0, 0, 1]],
       "w2c": [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 2], [0, 0, 0, 1]]
     },
     {
       "image": "right.png",
       "mask": "right_mask.png",
-      "K": [[800, 0, 319.5], [0, 800, 239.5], [0, 0, 1]],
+      "K": [[800, 0, 319.5], [0, 800, 319.5], [0, 0, 1]],
       "w2c": [[1, 0, 0, -0.2], [0, 1, 0, 0], [0, 0, 1, 2], [0, 0, 0, 1]]
     }
   ]
